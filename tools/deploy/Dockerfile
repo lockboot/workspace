@@ -24,7 +24,7 @@ FROM debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde
 ARG TARGETARCH
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl unzip tar gzip jq less && \
+    apt-get install -y --no-install-recommends ca-certificates curl unzip tar gzip jq less openssh-client libnss-wrapper && \
     rm -rf /var/lib/apt/lists/*
 
 ARG AWSCLI_VERSION=2.39.4
