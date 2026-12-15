@@ -130,5 +130,12 @@ before bumping the Fedora major).
 - GCP full-chain runs (stage1 onward) need a Confidential VM (SEV / SEV-SNP): stage1 attests
   before running stage2, and GCE provisions AK certificates only on Confidential VMs. Plain
   Shielded VMs are for stage0 probes only.
+- EC2 (x86_64; Graviton firmware has no network stack for stage0): spot, through
+  `tools/cloudtest/ec2-run.sh`. EC2 has no `--max-run-duration`, so the cap is client-side: the
+  instance terminates itself when the guest powers off, and `ec2-serial.sh` terminates one still
+  running at the cap. The console comes over the EC2 Serial Console (account access enabled by
+  root; `get-console-output` loses most of a full chain). Any Nitro instance runs the full chain:
+  the NitroTPM AK is bound by the Nitro attestation document. Root-only AWS actions go in
+  `make deploy-shell-aws-root`, which `deploy-exec` never reaches.
 - Delete the instance as soon as the follower reports it stopped, as its own announced step.
   Record every created resource in the run's `cloudtest/<run>/teardown.txt`.

@@ -25,9 +25,10 @@ pcr-replay.py gcp-n2d.replay.json stage0.replay.json stage1.replay.json stage2.r
     was used unverified.
   - **pinned**: the file gives a digest or value without any derivation (platform firmware,
     say). The replay is only as good as that file's provenance.
-  - **supplied**: the digest came from the attestation (`from_attestation`, below). It is not
-    covered by the quote on its own; the PCR it is replayed into is, so a wrong value fails the
-    comparison. Reported with whether it equals the file's own derivation.
+  - **supplied**: the digest came from the attestation (`from_attestation`, below), or was
+    derived from one of its fields (`attested`, below). It is not covered by the quote on its
+    own; the PCR it is replayed into is, so a wrong value fails the comparison. A digest taken
+    with `from_attestation` is reported with whether it equals the file's own derivation.
 - A derivation that disagrees with its embedded digest is an error (exit 2), whatever the quote
   says. A PCR that differs from the quote fails the check (exit 1).
 - A PCR is reported **not reproduced** when no file models it from reset, when a later file does
@@ -98,6 +99,7 @@ Derivations are single-key objects, nested:
 | `{"guid": g}` | A GUID in EFI byte order. |
 | `{"artifact": name}` | A declared artifact's contents. |
 | `{"input": name}` | A declared input's 32 bytes. |
+| `{"attested": path}` | A field of the attestation given to `--check`, by dotted path (`boot_nvme.serial`), as text: UTF-8, or UTF-16LE with `"as": "utf16le"`; an integer is written in decimal. `"nul": true` appends a NUL. Without `--check`, or when the attestation has no such field, the event cannot be derived and its PCR is not reproduced. |
 | `{"concat": [d, …]}` | Concatenation. |
 | `{"pad": n, "of": d}` | Zero-padded to a multiple of n. |
 | `{"pe_section": ".name", "of": d}` | A PE section's contents: min(VirtualSize, SizeOfRawData) bytes. |
@@ -115,6 +117,17 @@ read from the disk by the attesting stage, not from the firmware event log), and
 is marked `"from_attestation": "gpt"`, so the replay pins PCR5 (non-TDX) and PCR2 (TDX) on every
 boot. The quote binds the supplied digest: a wrong one fails the PCR comparison.
 
+## The NVMe boot option from the attestation
+
+UEFI firmware names an NVMe boot option after the disk's Identify data, and measures that
+`Boot####` variable into PCR1. EC2's description is `UEFI <model> <serial> <nsid>`, and the
+serial is the root EBS volume ID, so PCR1 differs on every instance. The attestation carries the
+boot disk's NVMe identity (`boot_nvme`: `model`, `serial`, `nsid`, read by the attesting stage
+from sysfs; vaportpm), and the EC2 platform file derives the variable from it with `attested`
+nodes, the rest of the variable (attributes, device path, optional data) fixed in the file. Like
+the GPT digest, the identity is not covered by the quote and a wrong one fails the PCR1
+comparison. Replayed without an attestation, PCR1 is not reproduced.
+
 ## Producers
 
 - **stage0** (`tools/predict-pcrs.py`, `stage0.replay.json` in each release, with its
@@ -125,5 +138,5 @@ boot. The quote binds the supplied digest: a wrong one fails the PCR comparison.
 - **stage2** (`tools/stage2.replay.json`, static, in each release): input `config` into PCR15,
   sha256 bank, raw.
 - **platforms** (`platforms/`): provider firmware's PCR0-2, pinned where it cannot be re-derived.
-  GCE: `platforms/gcp/`, generated from probe captures kept alongside (TDX with `route`). EC2: not yet
-  (`EC2-NOTES.md`).
+  Generated from probe captures kept alongside. GCE: `platforms/gcp/` (TDX with `route`). EC2:
+  `platforms/ec2/` (the NVMe boot option from `boot_nvme`).

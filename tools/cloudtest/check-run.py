@@ -19,8 +19,8 @@
 #
 # usage: tools/cloudtest/check-run.py <vm-name> <platform.replay.json> [--run ID] [--arch ARCH]
 #   check-run.py lb-snp tools/pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
-# Reads cloudtest/<run>/<vm-name>.console.log (gcp-run.sh) and the run's replay/ and chain/
-# snapshots (gcp-setup.sh); writes <vm-name>.boot<N>.{attest,verified,pcrs}.json next to it.
+# Reads cloudtest/<run>/<vm-name>.console.log (gcp-run.sh / ec2-run.sh) and the run's replay/ and
+# chain/ snapshots (gcp-setup.sh / ec2-setup.sh); writes <vm-name>.boot<N>.{attest,verified,pcrs}.json next to it.
 # vaportpm-verify: $VAPORTPM_VERIFY, else vaportpm's `make release-x86` output.
 # Python >= 3.11, standard library only. Exit 0 only if every check passes.
 import argparse
@@ -36,7 +36,7 @@ WS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPLAY = os.path.join(WS, "tools", "pcr-replay", "pcr-replay.py")
 VERIFY = os.environ.get("VAPORTPM_VERIFY") or os.path.join(
     WS, "vaportpm", "target", "x86_64-unknown-linux-musl", "release", "vaportpm-verify")
-BOOT_MARK = "BdsDxe: loading"       # firmware, once per boot
+BOOT_MARK = "stage0: version:"      # stage0's first line, once per boot (EC2's firmware prints none)
 PAYLOAD_MARK = "=== pivot-init"
 IMA_PCR = 10
 
@@ -61,7 +61,7 @@ def replay(files, artifacts, inputs, quote, banks):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Release-gate checks for one cloud test VM")
-    ap.add_argument("name", help="VM name, as given to gcp-run.sh")
+    ap.add_argument("name", help="VM name, as given to gcp-run.sh / ec2-run.sh")
     ap.add_argument("platform", help="the platform's golden replay file")
     ap.add_argument("--run", help="run id (default: cloudtest/CURRENT)")
     ap.add_argument("--arch", default="x86_64")
@@ -153,8 +153,9 @@ def main() -> int:
             res.append(("final PCRs", False, "PCR dump or CONFIG line missing or cut short"))
         else:
             doc = {"pcrs": {x: pcrs[x] for x in banks}}
-            if att is not None and "gpt" in att:
-                doc["gpt"] = att["gpt"]
+            for k in ("gpt", "boot_nvme"):      # replay input the attestation carries
+                if att is not None and k in att:
+                    doc[k] = att[k]
             open(base + ".pcrs.json", "w").write(json.dumps(doc, indent=2) + "\n")
             v, bad, gaps, trust, out = replay(
                 [a.platform, f"{rp}/stage0.replay.json", f"{rp}/stage1.replay.json",
