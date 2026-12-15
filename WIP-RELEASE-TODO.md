@@ -9,7 +9,7 @@ Scope: GCP Confidential VMs: n2d SEV / SEV-SNP and c3 TDX. EC2 x86_64 is being b
 (below); Arm on either cloud is out of scope (Deferred) and does not hold the release.
 
 The changeset is merged (2026-11-18): lockboot/stage0#14, lockboot/stage1#22, lockboot/stage2#5
-and lockboot/workspace#6, on vaportpm v0.4.1, which stage1 and stage2 pin.
+and lockboot/workspace#6, on vaportpm v0.4.1.
 
 In order:
 
@@ -62,15 +62,18 @@ Which of these block the release is undecided.
 
 ## EC2 (account restored 2026-12-15)
 
-- [ ] **c6i.large golden file and gate.** Done: the stage0 probe
+- [ ] **c6i.large golden file and gate.** The stage0 probe
       (`tools/pcr-replay/platforms/ec2/captures/2026-12-15-c6i-large.log`): the firmware hands out
       its event log and every PCR reproduces, except that PCR1's NVMe boot option names the root
-      EBS volume (`tools/pcr-replay/platforms/ec2/README.md`). In progress, one changeset:
-      lockboot/vaportpm#15 (`boot_nvme` in the attestation), stage1 `boot-nvme` (pinned to that
-      PR's commit; carries the identity), workspace (`pcr-replay` `attested` node,
-      `platforms/ec2/`, `tools/cloudtest/ec2-*`). Full-chain gate on c6i.large: GATE PASS (2026-12-15, cloudtest
-      `c8b418b52732`; console over the EC2 Serial Console). Next: local `make selftest`, then a
-      vaportpm release, and stage1 repinned to it before anything merges.
+      EBS volume (`tools/pcr-replay/platforms/ec2/README.md`). So the attestation carries the boot
+      disk's NVMe identity: vaportpm v0.4.2 (`boot_nvme`, released), lockboot/stage1#23 (pins
+      v0.4.2; replay file split at its quote), lockboot/workspace#7 (`pcr-replay` `attested`
+      node, `platforms/ec2/`, `tools/cloudtest/ec2-*`, attestation points). stage2 stays on
+      v0.4.1, which has everything it uses (decided 2026-12-15). Full-chain gate on c6i.large:
+      GATE PASS (2026-12-15, cloudtest `c8b418b52732`; console over the EC2 Serial Console).
+      Local `make selftest` on the v0.4.2 pin: ALL PASS, both arches (UKI x86_64
+      `caf12c8b596aac74`, aarch64 `e14be29f3abaa6e0`). Next: review and merge stage1#23 and
+      workspace#7.
 - [ ] **ENA ExitBootServices quiesce.** `ena.efi` never resets the device at ExitBootServices, so
       RX DMA stays posted into boot-services memory the OS reuses until Linux's driver resets it
       at probe. gvnic does the full teardown from an EBS event; port the same to ena.
