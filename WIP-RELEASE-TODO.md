@@ -56,8 +56,9 @@ Which of these block the release is undecided.
 - [ ] `REPRODUCIBLE-BUILDS.md` says nothing about the varstores.
 - [ ] No Makefile target for the verbose gvnic build: `STAGE0_FEATURES=verbose` enables stage0's
       own feature, which does not forward to the `gvnic` crate's.
-- [ ] `pcr-replay` cannot reproduce PCR14 in stage1's attestation: stage1 quotes before it extends
-      PCR14 with stage2 (stage2 is bound through the nonce).
+- [ ] **Replay files end at attestation points** (in progress, with the EC2 changeset): stage1's
+      file split at its quote (`stage1.replay.json`, `stage1-exec.replay.json`), so stage1's
+      attestation replays from `platform + stage0 + stage1` with every PCR but IMA's.
 
 ## EC2 (account restored 2026-12-15)
 

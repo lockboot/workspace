@@ -6,7 +6,7 @@ and listed first in a chain:
 
 ```
 pcr-replay.py platforms/ec2/ec2-c6i-large.replay.json stage0.replay.json \
-    stage1.replay.json stage2.replay.json ... --check <attestation carrying boot_nvme>
+    stage1.replay.json --check <stage1's attestation, carrying boot_nvme>
 ```
 
 | File | PCR0 | PCR1 | Verified chains |

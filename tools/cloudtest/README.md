@@ -71,9 +71,10 @@ stage0 / stage1 replay files with the GPT digest the attestation carries (on EC2
 
 Limits, stated by the tool on every run:
 
-- stage1 quotes before it measures stage2, so the attested replay does not cover PCR14 after
-  stage2, or PCR15. Those are checked from the PCR values the payload read from the TPM, which
-  are not signed (stage2 produces no quote yet).
+- stage1 quotes before it measures stage2, so the signed evidence binds stage2 through the
+  nonce; the quoted PCR14 is stage0's measurement of the UKI. PCR14 after stage2 and PCR15 are
+  checked from the PCR values the payload read from the TPM, which are not signed (stage2
+  produces no quote yet).
 - PCR10 (IMA) is never reproduced.
 - The platform's ACPI table measurements in PCR1 (GCE) and its firmware-blob measurement in PCR0
   (EC2) are pinned in the golden file, not re-derived.

@@ -27,7 +27,8 @@ S2=stage2/build/$ARCH/pack/stage2
 S0=stage0/build/$ARCH
 S0_FILES=(BOOTX64.EFI boot.disk efi-vars.aws PK.cer KEK.cer db.cer dbx.esl stage0.replay.json os-release)
 for f in "$DEPLOY" "$UKI" "$S2" "${S0_FILES[@]/#/$S0/}" \
-         "stage1/tools/build-uki/$ARCH/stage1.replay.json" stage2/tools/stage2.replay.json; do
+         "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
+         "stage1/tools/build-uki/$ARCH/stage1-exec.replay.json" stage2/tools/stage2.replay.json; do
     [ -e "$f" ] || die "missing $f (build it first; see the header of this script)"
 done
 dx() { make -s deploy-exec CMD="$1" 2>&1 | grep -v '^WARNING' || true; }
@@ -40,7 +41,7 @@ echo "$R" > cloudtest/CURRENT
 
 # What the replay reads, as it is now: a later stage0 build has different keys.
 cp "${S0_FILES[@]/#/$S0/}" "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
-   stage2/tools/stage2.replay.json "$C/replay/"
+   "stage1/tools/build-uki/$ARCH/stage1-exec.replay.json" stage2/tools/stage2.replay.json "$C/replay/"
 {
     echo "run $R, $(date -u +%Y-%m-%dT%H:%M:%SZ), $ARCH, ec2 $REGION"
     for r in stage0 stage1 stage2 vaportpm; do

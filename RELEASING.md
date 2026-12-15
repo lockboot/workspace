@@ -73,8 +73,8 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
 ## stage1
 
 - **Assets:** `uki-x86_64.zip` and `uki-aarch64.zip`. A zip holds, flat: `linux.efi`,
-  `linux.efi.sha256`, `stage1.replay.json`, `os-release`, `busybox`, `stage1` and `stage2` (the
-  example stage2). One build-provenance attestation covers the zips and every file inside them
+  `linux.efi.sha256`, `stage1.replay.json`, `stage1-exec.replay.json`, `os-release`, `busybox`,
+  `stage1` and `stage2` (the example stage2). One build-provenance attestation covers the zips and every file inside them
   (subjects named `<arch>/<file>`).
 - **`linux.efi`** is the UKI stage0 admits by sha256 and the firmware measures. It is unsigned.
 - **Image:** `ghcr.io/lockboot/stage1:<tag>` (multi-arch, busybox + `stage1`), attested by

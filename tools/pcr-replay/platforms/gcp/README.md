@@ -6,7 +6,7 @@ from the evidence) and listed first in a chain:
 
 ```
 pcr-replay.py platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json stage0.replay.json \
-    stage1.replay.json stage2.replay.json ... --check <quote>
+    stage1.replay.json --check <quote>
 ```
 
 | File | PCR0 | PCR1 | Verified chains |

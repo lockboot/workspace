@@ -6,16 +6,15 @@
 #   1. attestation  vaportpm-verify accepts stage1's attestation (quote signature, AK certificate
 #                   chain to the provider's root).
 #   2. nonce        it is the sha256 of the stage2 binary this run published.
-#   3. replay       pcr-replay reproduces the QUOTED PCRs from the platform's golden file plus
-#                   stage0's and stage1's replay files, with the GPT digest the attestation carries.
-#                   stage1 quotes before it measures stage2, so PCR14 is not reproduced here.
-#   4. final PCRs   pcr-replay reproduces the PCRs the payload read from the TPM, with stage2's
-#                   replay file, the stage2 binary and the config digest. These values are NOT
-#                   signed: stage2 produces no quote yet. This is what covers PCR14 and PCR15.
+#   3. replay       pcr-replay reproduces the QUOTED PCRs from the files up to stage1's quote: the
+#                   platform's golden file, stage0's and stage1's, with the replay input the
+#                   attestation carries (GPT digest, boot disk NVMe identity).
+#   4. final PCRs   pcr-replay reproduces the PCRs the payload read from the TPM, adding
+#                   stage1-exec's file (stage1 measuring stage2) and stage2's, the stage2 binary and
+#                   the config digest. These values are NOT signed: stage2 produces no quote yet.
 # and for the VM as a whole:
 #   5. reboot       the last boot reports PIVOT_TEST=PASS (/data survived the reboot).
-# A PCR that pcr-replay does not reproduce is a failure unless it is expected: PCR10 (IMA) always,
-# PCR14 in step 3.
+# A PCR that pcr-replay does not reproduce is a failure, except PCR10 (IMA).
 #
 # usage: tools/cloudtest/check-run.py <vm-name> <platform.replay.json> [--run ID] [--arch ARCH]
 #   check-run.py lb-snp tools/pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
@@ -134,7 +133,7 @@ def main() -> int:
             v, bad, gaps, trust, out = replay(
                 [a.platform, f"{rp}/stage0.replay.json", f"{rp}/stage1.replay.json"],
                 [rp, uki], {}, base + ".verified.json", ",".join(verified["pcrs"]))
-            want = {IMA_PCR, 14}
+            want = {IMA_PCR}
             good = v and not bad and set(gaps) <= want
             res.append(("replay (quoted)", good,
                         f"mismatch PCR {bad}" if bad else
@@ -159,7 +158,7 @@ def main() -> int:
             open(base + ".pcrs.json", "w").write(json.dumps(doc, indent=2) + "\n")
             v, bad, gaps, trust, out = replay(
                 [a.platform, f"{rp}/stage0.replay.json", f"{rp}/stage1.replay.json",
-                 f"{rp}/stage2.replay.json"],
+                 f"{rp}/stage1-exec.replay.json", f"{rp}/stage2.replay.json"],
                 [rp, uki], {"stage2": "@" + stage2, "config": cfg.group(1)},
                 base + ".pcrs.json", ",".join(banks))
             good = v and not bad and set(gaps) <= {IMA_PCR}
