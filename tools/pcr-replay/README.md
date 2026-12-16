@@ -147,6 +147,7 @@ comparison. Replayed without an attestation, PCR1 is not reproduced.
   `stage1-exec.replay.json`, after it: stage1 measuring the stage2 it runs, input `stage2` (PCR14).
 - **stage2** (`tools/stage2.replay.json`, static, in each release): input `config` into PCR15,
   sha256 bank, raw.
-- **platforms** (`platforms/`): provider firmware's PCR0-2, pinned where it cannot be re-derived.
-  Generated from probe captures kept alongside. GCE: `platforms/gcp/` (TDX with `route`). EC2:
-  `platforms/ec2/` (the NVMe boot option from `boot_nvme`).
+- **platforms** (stage0 `platforms/`, each `*.replay.json` an asset of every stage0 release):
+  provider firmware's PCR0-2, pinned where it cannot be re-derived. Generated from probe
+  captures kept alongside. GCE: `platforms/gcp/` (TDX with `route`). EC2: `platforms/ec2/` (the
+  NVMe boot option from `boot_nvme`).

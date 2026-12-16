@@ -7,4 +7,4 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 ./gcp-run.sh lb-sev n2d-standard-2 --confidential-compute-type=SEV; rc=$?
 ./gcp-delete.sh lb-sev
 [ $rc -eq 0 ] || exit $rc
-exec ./check-run.py lb-sev ../pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev.replay.json
+exec ./check-run.py lb-sev ../../stage0/platforms/gcp/gcp-n2d-standard-2-sev.replay.json

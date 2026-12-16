@@ -7,4 +7,4 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 ./gcp-run.sh lb-tdx c3-standard-4 --confidential-compute-type=TDX; rc=$?
 ./gcp-delete.sh lb-tdx
 [ $rc -eq 0 ] || exit $rc
-exec ./check-run.py lb-tdx ../pcr-replay/platforms/gcp/gcp-c3-standard-4-tdx.replay.json
+exec ./check-run.py lb-tdx ../../stage0/platforms/gcp/gcp-c3-standard-4-tdx.replay.json

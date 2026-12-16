@@ -17,7 +17,7 @@
 # A PCR that pcr-replay does not reproduce is a failure, except PCR10 (IMA).
 #
 # usage: tools/cloudtest/check-run.py <vm-name> <platform.replay.json> [--run ID] [--arch ARCH]
-#   check-run.py lb-snp tools/pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
+#   check-run.py lb-snp stage0/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
 # Reads cloudtest/<run>/<vm-name>.console.log (gcp-run.sh / ec2-run.sh) and the run's replay/ and
 # chain/ snapshots (gcp-setup.sh / ec2-setup.sh); writes <vm-name>.boot<N>.{attest,verified,pcrs}.json next to it.
 # vaportpm-verify: $VAPORTPM_VERIFY, else vaportpm's `make release-x86` output.

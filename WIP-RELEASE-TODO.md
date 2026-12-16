@@ -35,9 +35,9 @@ In order:
       certificate, so the chain stops at stage1. The run predates two byte changes: stage0 without
       the linker's debug record, and the UKI's `os-release` version string. Not re-run (decided
       2026-11-18): the mechanisms are unchanged and the replay is reproducible end to end.
-- [ ] **Tag stage0, stage1, stage2** (`RELEASING.md`). Not yet: the user decides when, and the
-      versions (a crate version bump changes the UKI bytes; the release is what the tag builds).
-      These are the first tags under the release workflows, so confirm: the draft-then-publish
+- [ ] **Tag stage0, stage1, stage2 `v0.3.0`** (`RELEASING.md`), a synchronised pre-release; after
+      it each stage releases on its own cadence (decided 2026-12-16). The bump is in the 0.3.0
+      checkpoint below. These are the first tags under the release workflows, so confirm: the draft-then-publish
       release (proven only on vaportpm), the attestation subject names (`gh attestation verify
       --format json`), the release-notes edits made by later jobs, the first ghcr package push
       (org package-creation policy unknown), stage1's multi-arch `release-docker` build with
@@ -56,30 +56,19 @@ Which of these block the release is undecided.
 - [ ] `REPRODUCIBLE-BUILDS.md` says nothing about the varstores.
 - [ ] No Makefile target for the verbose gvnic build: `STAGE0_FEATURES=verbose` enables stage0's
       own feature, which does not forward to the `gvnic` crate's.
-- [ ] **Replay files end at attestation points** (in progress, with the EC2 changeset): stage1's
-      file split at its quote (`stage1.replay.json`, `stage1-exec.replay.json`), so stage1's
-      attestation replays from `platform + stage0 + stage1` with every PCR but IMA's.
 
 ## EC2 (account restored 2026-12-15)
 
-- [ ] **c6i.large golden file and gate.** The stage0 probe
-      (`tools/pcr-replay/platforms/ec2/captures/2026-12-15-c6i-large.log`): the firmware hands out
-      its event log and every PCR reproduces, except that PCR1's NVMe boot option names the root
-      EBS volume (`tools/pcr-replay/platforms/ec2/README.md`). So the attestation carries the boot
-      disk's NVMe identity: vaportpm v0.4.2 (`boot_nvme`, released), lockboot/stage1#23 (pins
-      v0.4.2; replay file split at its quote), lockboot/workspace#7 (`pcr-replay` `attested`
-      node, `platforms/ec2/`, `tools/cloudtest/ec2-*`, attestation points). stage2 stays on
-      v0.4.1, which has everything it uses (decided 2026-12-15). Full-chain gate on c6i.large:
-      GATE PASS (2026-12-15, cloudtest `c8b418b52732`; console over the EC2 Serial Console).
-- [ ] **This checkpoint** (merge together after review): lockboot/stage0#15, lockboot/stage1#23,
-      lockboot/workspace#7. stage1#23 also moves the UKI to kernel 7.3.8-200.fc44 (7.2 is end of
-      life) and Fedora's static-musl busybox (Alpine prunes old builds), and fetches its RPMs
-      unsigned with vendored signature headers (koji prunes signed copies). stage0#15 fixes two
-      races in the local boot tests: the harness booted the guest before its HTTP server listened,
-      and DHCP completing mid-read failed `dhcp_up` (rust-osdev/uefi-rs#2169). Local `make
-      selftest`, both arches: ALL PASS (2026-12-16; UKI x86_64 `f45a2d5ad1dc858f`, aarch64
-      `196603c93f01930f`). The EC2 gate ran the earlier UKI (kernel 7.2.11, Alpine busybox);
-      not re-run (decided 2026-12-16: local selftest plus CI parity).
+- [ ] **0.3.0 checkpoint** (merge together after review): lockboot/stage0#17, lockboot/stage1#26,
+      lockboot/stage2#6 and the workspace's `platform-files` PR. stage0, stage1 and stage2 at
+      0.3.0 (every crate; `make update-lock` re-locks the workspace's own entries).
+      stage0 releases the platform files (`platforms/*/*.replay.json`, moved from the
+      workspace); stage1 releases `lockboot-deploy-{x86_64,aarch64}-linux-musl`. Gate (decided
+      2026-12-16, interim pre-release): CI green plus CI parity, then the release checks after
+      tagging. No selftest or cloud re-run: no boot, attestation or replay logic changed since the
+      last full runs (selftest 2026-12-16, EC2 gate 2026-12-15 `c8b418b52732`, GCP gate
+      2026-11-18 `be236c1f6330`); the version bump changes bytes (stage0 PCR4), which the
+      replay files follow from the artifacts.
 - [ ] **ENA ExitBootServices quiesce.** `ena.efi` never resets the device at ExitBootServices, so
       RX DMA stays posted into boot-services memory the OS reuses until Linux's driver resets it
       at probe. gvnic does the full teardown from an EBS event; port the same to ena.
@@ -117,8 +106,11 @@ Which of these block the release is undecided.
   are made readable by a `public-read` ACL at upload (`ec2-setup.sh`). Kept empty between runs.
 - Stopping the host `docker exec` does not stop the in-container process: run console followers
   under an in-container `timeout`.
-- Decided 2026-11-18, pre-release software: no per-release cloud image IDs are published, images
-  are published to one region, and there is no image deprecation step. stage1's `v0.1.0` /
-  `v0.2.0` are pre-releases and stay as they are.
+- Decided 2026-11-18, pre-release software: images are published to one region, and there is no
+  image deprecation step. stage1's `v0.1.0` / `v0.2.0` are pre-releases and stay as they are.
+- Decided 2026-12-16: stage0 releases carry the platform files (stage0 releases least often;
+  stage1 follows the kernel, stage2 is userland), and its cloud images are public, their IDs in
+  the release notes, so anyone can boot the public image with their own pinned stage1 / stage2
+  and verify from release assets alone.
 - `lockboot-deploy create --args` applies to `_stage2` only. `_stage1.args` would become the UKI's
   LoadOptions, which it ignores under Secure Boot, so this is left as is.

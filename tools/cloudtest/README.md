@@ -42,7 +42,7 @@ the run's `replay/`, so a check can be repeated later.
 Only Confidential VMs run the full chain: stage1 attests before it runs stage2, and GCE issues
 AK certificates only to Confidential VMs.
 
-| Script | Machine | Platform file (`tools/pcr-replay/platforms/gcp/`) |
+| Script | Machine | Platform file (stage0 `platforms/gcp/`, in each stage0 release) |
 |---|---|---|
 | `test-sev.sh` | n2d-standard-2, SEV | `gcp-n2d-standard-2-sev.replay.json` |
 | `test-snp.sh` | n2d-standard-2, SEV-SNP (AMD Milan) | `gcp-n2d-standard-2-sev-snp.replay.json` |
@@ -51,7 +51,7 @@ AK certificates only to Confidential VMs.
 On EC2 every Nitro instance attests through its NitroTPM (the AK bound by the Nitro attestation
 document), so there is no confidential-VM requirement:
 
-| Script | Instance | Platform file (`tools/pcr-replay/platforms/ec2/`) |
+| Script | Instance | Platform file (stage0 `platforms/ec2/`, in each stage0 release) |
 |---|---|---|
 | `test-ec2.sh` | c6i.large | `ec2-c6i-large.replay.json` |
 

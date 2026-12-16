@@ -7,4 +7,4 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 ./ec2-run.sh lb-ec2 c6i.large; rc=$?
 ./ec2-delete.sh lb-ec2
 [ $rc -eq 0 ] || exit $rc
-exec ./check-run.py lb-ec2 ../pcr-replay/platforms/ec2/ec2-c6i-large.replay.json
+exec ./check-run.py lb-ec2 ../../stage0/platforms/ec2/ec2-c6i-large.replay.json
