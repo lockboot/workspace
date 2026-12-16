@@ -134,8 +134,10 @@ check-harness: ## Fail if any repo's build.mk / Dockerfile.build drifted from st
 #   make deploy-shell                          # tools only, no login
 #   make deploy-shell LOGIN=gcp CMD='gcloud compute images list --no-standard-images'
 #   make deploy-exec CMD='aws sts get-caller-identity'   # run inside the OPEN shell (its login)
+#   make deploy-shell-aws-root                 # AWS root/admin, no role hop; its own container
 DEPLOY_IMAGE := lockboot:deploy
-# Fixed container name: one deploy session at a time, reachable by `make deploy-exec`.
+# Fixed container name: one deploy session at a time, reachable by `make deploy-exec`. The root
+# shell runs as a second container that deploy-exec never targets.
 DEPLOY_NAME  := lockboot-deploy
 # Defaults match stage0/tools/publish (ec2/*.sh ap-southeast-1, gcp/create.sh asia-southeast1).
 DEPLOY_AWS_REGION  ?= ap-southeast-1
@@ -144,10 +146,10 @@ DEPLOY_GCP_REGION  ?= asia-southeast1
 DEPLOY_GCP_ZONE    ?= $(DEPLOY_GCP_REGION)-b
 DEPLOY_GCP_PROJECT ?= lockboot
 # AWS sign-in is as IAM user `lockboot` (tools/deploy/aws-iam.sh), which then assumes this role for
-# all AWS calls. Set it empty to use the signed-in identity directly (root/admin, e.g. to run
-# aws-iam.sh: root cannot assume roles): make deploy-shell LOGIN=aws DEPLOY_AWS_ROLE=
+# all AWS calls. Empty: the signed-in identity directly (root/admin, e.g. to run aws-iam.sh: root
+# cannot assume roles); that is what deploy-shell-aws-root does.
 DEPLOY_AWS_ROLE    ?= arn:aws:iam::182712153326:role/lockboot-deploy
-DEPLOY_ENV := -e AWS_REGION=$(DEPLOY_AWS_REGION) -e AWS_DEFAULT_REGION=$(DEPLOY_AWS_REGION) \
+DEPLOY_ENV  = -e AWS_REGION=$(DEPLOY_AWS_REGION) -e AWS_DEFAULT_REGION=$(DEPLOY_AWS_REGION) \
               -e CLOUDSDK_COMPUTE_REGION=$(DEPLOY_GCP_REGION) -e CLOUDSDK_COMPUTE_ZONE=$(DEPLOY_GCP_ZONE) \
               -e CLOUDSDK_CORE_PROJECT=$(DEPLOY_GCP_PROJECT) -e DEPLOY_AWS_ROLE=$(DEPLOY_AWS_ROLE)
 # docker-in-devcontainer: the host daemon needs the HOST path of the /src bind (as build.mk does).
@@ -168,7 +170,7 @@ deploy-image: ## Build the local lockboot:deploy image (aws CLI, coldsnap, gclou
 # expands inside the container, not in make. A TTY is used whenever there is a login or no CMD.
 deploy-shell: export DEPLOY_CMD := $(value CMD)
 deploy-shell: deploy-image ## Shell (or CMD='...') in lockboot:deploy; LOGIN=aws|gcp|both signs in at start, out at exit
-	docker run --rm --init --name $(DEPLOY_NAME) $(if $(or $(LOGIN),$(if $(CMD),,tty)),-it) -u $$(id -u):$$(id -g) \
+	docker run --rm --init --name $(DEPLOY_NAME) --hostname $(DEPLOY_NAME) $(if $(or $(LOGIN),$(if $(CMD),,tty)),-it) -u $$(id -u):$$(id -g) \
 		--tmpfs /home/deploy:rw,mode=0700,uid=$$(id -u),gid=$$(id -g) \
 		-v $(DEPLOY_HOST_WS):/src $(DEPLOY_ENV) -e DEPLOY_LOGIN=$(LOGIN) -e DEPLOY_CMD -e GH_TOKEN \
 		-w /src $(DEPLOY_IMAGE)
@@ -179,6 +181,15 @@ deploy-shell-aws: override LOGIN := aws
 deploy-shell-gcp: override LOGIN := gcp
 deploy-shell-aws: deploy-shell ## deploy-shell signed in to AWS only (= LOGIN=aws)
 deploy-shell-gcp: deploy-shell ## deploy-shell signed in to GCP only (= LOGIN=gcp)
+
+.PHONY: deploy-shell-aws-root
+# The account's root (or an admin) for what the deploy role may not do: tools/deploy/aws-iam.sh,
+# account settings. Signed in as itself (root cannot assume roles), in its own container, so it
+# can be open next to deploy-shell-aws. deploy-exec never reaches it.
+deploy-shell-aws-root: override LOGIN := aws
+deploy-shell-aws-root: override DEPLOY_AWS_ROLE :=
+deploy-shell-aws-root: override DEPLOY_NAME := lockboot-deploy-root
+deploy-shell-aws-root: deploy-shell ## AWS root/admin shell, no role hop, alongside deploy-shell-aws
 
 .PHONY: deploy-exec
 # Run CMD inside the RUNNING deploy-shell (same tmpfs $HOME, so the same live login). Fails if no

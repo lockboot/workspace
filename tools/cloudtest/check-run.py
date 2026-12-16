@@ -6,21 +6,20 @@
 #   1. attestation  vaportpm-verify accepts stage1's attestation (quote signature, AK certificate
 #                   chain to the provider's root).
 #   2. nonce        it is the sha256 of the stage2 binary this run published.
-#   3. replay       pcr-replay reproduces the QUOTED PCRs from the platform's golden file plus
-#                   stage0's and stage1's replay files, with the GPT digest the attestation carries.
-#                   stage1 quotes before it measures stage2, so PCR14 is not reproduced here.
-#   4. final PCRs   pcr-replay reproduces the PCRs the payload read from the TPM, with stage2's
-#                   replay file, the stage2 binary and the config digest. These values are NOT
-#                   signed: stage2 produces no quote yet. This is what covers PCR14 and PCR15.
+#   3. replay       pcr-replay reproduces the QUOTED PCRs from the files up to stage1's quote: the
+#                   platform's golden file, stage0's and stage1's, with the replay input the
+#                   attestation carries (GPT digest, boot disk NVMe identity).
+#   4. final PCRs   pcr-replay reproduces the PCRs the payload read from the TPM, adding
+#                   stage1-exec's file (stage1 measuring stage2) and stage2's, the stage2 binary and
+#                   the config digest. These values are NOT signed: stage2 produces no quote yet.
 # and for the VM as a whole:
 #   5. reboot       the last boot reports PIVOT_TEST=PASS (/data survived the reboot).
-# A PCR that pcr-replay does not reproduce is a failure unless it is expected: PCR10 (IMA) always,
-# PCR14 in step 3.
+# A PCR that pcr-replay does not reproduce is a failure, except PCR10 (IMA).
 #
 # usage: tools/cloudtest/check-run.py <vm-name> <platform.replay.json> [--run ID] [--arch ARCH]
 #   check-run.py lb-snp tools/pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
-# Reads cloudtest/<run>/<vm-name>.console.log (gcp-run.sh) and the run's replay/ and chain/
-# snapshots (gcp-setup.sh); writes <vm-name>.boot<N>.{attest,verified,pcrs}.json next to it.
+# Reads cloudtest/<run>/<vm-name>.console.log (gcp-run.sh / ec2-run.sh) and the run's replay/ and
+# chain/ snapshots (gcp-setup.sh / ec2-setup.sh); writes <vm-name>.boot<N>.{attest,verified,pcrs}.json next to it.
 # vaportpm-verify: $VAPORTPM_VERIFY, else vaportpm's `make release-x86` output.
 # Python >= 3.11, standard library only. Exit 0 only if every check passes.
 import argparse
@@ -36,7 +35,7 @@ WS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPLAY = os.path.join(WS, "tools", "pcr-replay", "pcr-replay.py")
 VERIFY = os.environ.get("VAPORTPM_VERIFY") or os.path.join(
     WS, "vaportpm", "target", "x86_64-unknown-linux-musl", "release", "vaportpm-verify")
-BOOT_MARK = "BdsDxe: loading"       # firmware, once per boot
+BOOT_MARK = "stage0: version:"      # stage0's first line, once per boot (EC2's firmware prints none)
 PAYLOAD_MARK = "=== pivot-init"
 IMA_PCR = 10
 
@@ -61,7 +60,7 @@ def replay(files, artifacts, inputs, quote, banks):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Release-gate checks for one cloud test VM")
-    ap.add_argument("name", help="VM name, as given to gcp-run.sh")
+    ap.add_argument("name", help="VM name, as given to gcp-run.sh / ec2-run.sh")
     ap.add_argument("platform", help="the platform's golden replay file")
     ap.add_argument("--run", help="run id (default: cloudtest/CURRENT)")
     ap.add_argument("--arch", default="x86_64")
@@ -134,7 +133,7 @@ def main() -> int:
             v, bad, gaps, trust, out = replay(
                 [a.platform, f"{rp}/stage0.replay.json", f"{rp}/stage1.replay.json"],
                 [rp, uki], {}, base + ".verified.json", ",".join(verified["pcrs"]))
-            want = {IMA_PCR, 14}
+            want = {IMA_PCR}
             good = v and not bad and set(gaps) <= want
             res.append(("replay (quoted)", good,
                         f"mismatch PCR {bad}" if bad else
@@ -153,12 +152,13 @@ def main() -> int:
             res.append(("final PCRs", False, "PCR dump or CONFIG line missing or cut short"))
         else:
             doc = {"pcrs": {x: pcrs[x] for x in banks}}
-            if att is not None and "gpt" in att:
-                doc["gpt"] = att["gpt"]
+            for k in ("gpt", "boot_nvme"):      # replay input the attestation carries
+                if att is not None and k in att:
+                    doc[k] = att[k]
             open(base + ".pcrs.json", "w").write(json.dumps(doc, indent=2) + "\n")
             v, bad, gaps, trust, out = replay(
                 [a.platform, f"{rp}/stage0.replay.json", f"{rp}/stage1.replay.json",
-                 f"{rp}/stage2.replay.json"],
+                 f"{rp}/stage1-exec.replay.json", f"{rp}/stage2.replay.json"],
                 [rp, uki], {"stage2": "@" + stage2, "config": cfg.group(1)},
                 base + ".pcrs.json", ",".join(banks))
             good = v and not bad and set(gaps) <= {IMA_PCR}

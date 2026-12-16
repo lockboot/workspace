@@ -5,11 +5,11 @@ has them. Every cloud-platform claim cites the doc or the observed behaviour it 
 
 ## This release: GCP x86_64
 
-Scope: GCP Confidential VMs: n2d SEV / SEV-SNP and c3 TDX. EC2 and GCP Arm are out of scope
-(blocked, below) and do not hold the release.
+Scope: GCP Confidential VMs: n2d SEV / SEV-SNP and c3 TDX. EC2 x86_64 is being brought up
+(below); Arm on either cloud is out of scope (Deferred) and does not hold the release.
 
 The changeset is merged (2026-11-18): lockboot/stage0#14, lockboot/stage1#22, lockboot/stage2#5
-and lockboot/workspace#6, on vaportpm v0.4.1, which stage1 and stage2 pin.
+and lockboot/workspace#6, on vaportpm v0.4.1.
 
 In order:
 
@@ -51,39 +51,49 @@ Which of these block the release is undecided.
 
 - [ ] `CONSOLE-OUTPUT.md` matrix is out of date: local aarch64 UEFI ConOut is captured now
       (`stage0/build/aarch64/boot-*.log` carry the `stage0:` lines), and GCP x86_64 captured all
-      three paths (2026-11-09/10). The EC2 rows wait on AWS (below).
+      three paths (2026-11-09/10). EC2 x86_64: stage0's ConOut is captured (probe, 2026-12-15);
+      kernel and userspace wait on the full-chain run (below).
 - [ ] `REPRODUCIBLE-BUILDS.md` says nothing about the varstores.
 - [ ] No Makefile target for the verbose gvnic build: `STAGE0_FEATURES=verbose` enables stage0's
       own feature, which does not forward to the `gvnic` crate's.
-- [ ] `pcr-replay` cannot reproduce PCR14 in stage1's attestation: stage1 quotes before it extends
-      PCR14 with stage2 (stage2 is bound through the nonce).
+- [ ] **Replay files end at attestation points** (in progress, with the EC2 changeset): stage1's
+      file split at its quote (`stage1.replay.json`, `stage1-exec.replay.json`), so stage1's
+      attestation replays from `platform + stage0 + stage1` with every PCR but IMA's.
 
-## Blocked on AWS
+## EC2 (account restored 2026-12-15)
 
-- [ ] **EC2 cells** (`c6i.large`, `c7g.medium`): platform replay files
-      (`tools/pcr-replay/EC2-NOTES.md`); recreate the AMI (`ami-04abef7162f90706e` predates the
-      PCR7 owner-GUID fix; expected PCR7 `ee5f65dc`, as on GCP); the full chain and the reboot
-      test on both arches. Per cell: image attributes applied (BootMode, TpmSupport, ImdsSupport),
-      console lines from every stage, admission at both hops, `PIVOT_TEST=PASS` across a reboot,
-      `[attest] stage1=... stage2=present`.
-- [ ] **Console capture on EC2 aarch64** (`CONSOLE-OUTPUT.md`): whether stage0's UEFI ConOut
-      reaches the captured serial there is the open question; x86_64 is a confirmation pass.
-- [ ] **Nitro PCR5.** NitroTPM's profile defines PCR5 as "Boot Manager Code Configuration and
-      Data and GPT". The data key binds PCR5, so capture an EC2 event log and confirm what else
-      lands there.
+- [ ] **c6i.large golden file and gate.** The stage0 probe
+      (`tools/pcr-replay/platforms/ec2/captures/2026-12-15-c6i-large.log`): the firmware hands out
+      its event log and every PCR reproduces, except that PCR1's NVMe boot option names the root
+      EBS volume (`tools/pcr-replay/platforms/ec2/README.md`). So the attestation carries the boot
+      disk's NVMe identity: vaportpm v0.4.2 (`boot_nvme`, released), lockboot/stage1#23 (pins
+      v0.4.2; replay file split at its quote), lockboot/workspace#7 (`pcr-replay` `attested`
+      node, `platforms/ec2/`, `tools/cloudtest/ec2-*`, attestation points). stage2 stays on
+      v0.4.1, which has everything it uses (decided 2026-12-15). Full-chain gate on c6i.large:
+      GATE PASS (2026-12-15, cloudtest `c8b418b52732`; console over the EC2 Serial Console).
+- [ ] **This checkpoint** (merge together after review): lockboot/stage0#15, lockboot/stage1#23,
+      lockboot/workspace#7. stage1#23 also moves the UKI to kernel 7.3.8-200.fc44 (7.2 is end of
+      life) and Fedora's static-musl busybox (Alpine prunes old builds), and fetches its RPMs
+      unsigned with vendored signature headers (koji prunes signed copies). stage0#15 fixes two
+      races in the local boot tests: the harness booted the guest before its HTTP server listened,
+      and DHCP completing mid-read failed `dhcp_up` (rust-osdev/uefi-rs#2169). Local `make
+      selftest`, both arches: ALL PASS (2026-12-16; UKI x86_64 `f45a2d5ad1dc858f`, aarch64
+      `196603c93f01930f`). The EC2 gate ran the earlier UKI (kernel 7.2.11, Alpine busybox);
+      not re-run (decided 2026-12-16: local selftest plus CI parity).
 - [ ] **ENA ExitBootServices quiesce.** `ena.efi` never resets the device at ExitBootServices, so
       RX DMA stays posted into boot-services memory the OS reuses until Linux's driver resets it
       at probe. gvnic does the full teardown from an EBS event; port the same to ena.
 - [ ] ENA logging / `[S.mmm]` timestamps.
 - [ ] `ec2/launch.sh` has no root-volume size option and no argument passthrough (needed for any
       grow test; the AMI's root volume is 1 GiB).
-- [ ] The `lockboot-deploy` IAM role (`tools/deploy/aws-iam.sh`) is verified except for launches.
 
 ## Deferred
 
-- [ ] **GCP Arm (t2a):** the firmware has no network stack above SNP (no MNP / IP4 / DHCP4 /
-      TCP4); stage0 would have to embed one. No t2a PCRs until then. Also unrun: whether any Arm
-      series accepts `--confidential-compute-type=CCA`.
+- [ ] **Arm: GCP t2a and EC2 Graviton.** Neither firmware has a network stack above SNP (no MNP /
+      IP4 / DHCP4 / TCP4); stage0 would have to embed one. On Graviton (c7g.medium, 2026-12-15)
+      stage0's ENA driver also reads all-ones from the device registers and fails its reset. No
+      Arm PCRs until then. Also unrun: whether any GCP Arm series accepts
+      `--confidential-compute-type=CCA`.
 - [ ] **`init_on_free=1` kills the TD on GCE TDX** (silent reset; dropped, `init_on_alloc=1`
       kept). Root cause unknown. A triple fault and a TD kill look the same from inside; a #DF
       handler that dumps state first would tell them apart.
@@ -103,6 +113,8 @@ Which of these block the release is undecided.
 - GCP project `lockboot`: the org policy `iam.allowedPolicyMemberDomains` is overridden on this
   project only, so `gs://lockboot-test` can be a public-read payload mirror. Buckets `lockboot`
   and `lockboot-test` are kept empty between runs.
+- AWS: S3 bucket `lockboot-ap-southeast-1` serves the netboot bundle over plain http; objects
+  are made readable by a `public-read` ACL at upload (`ec2-setup.sh`). Kept empty between runs.
 - Stopping the host `docker exec` does not stop the in-container process: run console followers
   under an in-container `timeout`.
 - Decided 2026-11-18, pre-release software: no per-release cloud image IDs are published, images

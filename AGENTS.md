@@ -79,6 +79,8 @@ Out of scope -- do not fold into the chain or org overviews: **os402** (dormant 
 - **One PR per repo per changeset.** Follow-up work for the same changeset is a new commit on the
   open PR's branch, never a sibling PR. A cross-repo changeset is one branch per repo, tested
   together (both arches) before any of it merges -- main only receives sets that work as a whole.
+  The open set of PRs is the next stable checkpoint: work found along the way (a fix, a bump, a
+  tooling change) joins it rather than starting a new set, and the whole set merges together.
 - **Merge with a merge commit** (`gh pr merge <n> --merge --delete-branch`), not squash (squash is
   disabled and merge commits allowed on every governed repo, by `tools/rulesets.sh`).
 - **After a merge, `git checkout main && git pull --ff-only` before new work** -- never keep committing
@@ -100,11 +102,13 @@ silently adding a fix. When answering a question, answer only that.
 
 ## Ops
 
-Bump stage1's UKI kernel + systemd-boot stub with `make update-fedora-deps FCOS=<ver> [SYSTEMD=<nvr>]`
-(regenerates the generated `tools/build-uki/fedora-deps.mk` -- do not hand-edit). koji's `packages/`
-path serves **unsigned** RPMs; the tooling uses `data/signed/` and GPG-verifies against the per-release
-key in `tools/build-uki/keys/` (the trust anchor -- commit and fingerprint-verify a new `fNN` key
-before bumping the Fedora major).
+Bump stage1's UKI kernel, systemd-boot stub and busybox with `make update-fedora-deps FCOS=<ver>`
+(or `KERNEL=<nvr>`) `[SYSTEMD=<nvr>] [BUSYBOX=<nvr>]` (regenerates the generated
+`tools/build-uki/fedora-deps.mk` and the vendored signature headers in `tools/build-uki/sigs/` -- do
+not hand-edit). koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
+builds, so builds fetch the unsigned RPM and rebuild the signed one with the vendored header, then
+check the SHA256 pin and GPG-verify against the per-release key in `tools/build-uki/keys/` (the trust
+anchor -- commit and fingerprint-verify a new `fNN` key before bumping the Fedora major).
 
 ## Cloud test runs
 
@@ -130,5 +134,12 @@ before bumping the Fedora major).
 - GCP full-chain runs (stage1 onward) need a Confidential VM (SEV / SEV-SNP): stage1 attests
   before running stage2, and GCE provisions AK certificates only on Confidential VMs. Plain
   Shielded VMs are for stage0 probes only.
+- EC2 (x86_64; Graviton firmware has no network stack for stage0): spot, through
+  `tools/cloudtest/ec2-run.sh`. EC2 has no `--max-run-duration`, so the cap is client-side: the
+  instance terminates itself when the guest powers off, and `ec2-serial.sh` terminates one still
+  running at the cap. The console comes over the EC2 Serial Console (account access enabled by
+  root; `get-console-output` loses most of a full chain). Any Nitro instance runs the full chain:
+  the NitroTPM AK is bound by the Nitro attestation document. Root-only AWS actions go in
+  `make deploy-shell-aws-root`, which `deploy-exec` never reaches.
 - Delete the instance as soon as the follower reports it stopped, as its own announced step.
   Record every created resource in the run's `cloudtest/<run>/teardown.txt`.

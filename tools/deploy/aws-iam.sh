@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Idempotent AWS IAM setup for Lock.Boot deploys. Run once by an account admin (e.g. root inside
-# `make deploy-shell LOGIN=aws`); re-run any time to converge the account back to this definition.
+# `make deploy-shell-aws-root`); re-run any time to converge the account back to this definition.
 #
 # Creates / converges:
 #   - IAM user  (default `lockboot`): console sign-in + passkey MFA only. Its permissions are
@@ -91,7 +91,9 @@ trust_doc=$(jq -nc --arg user "$USER_ARN" '{
 case "$INSTANCE_TAG" in ?*=?*) ;; *) die "--instance-tag must be KEY=VALUE (got '$INSTANCE_TAG')" ;; esac
 
 # The calls tools/publish/ec2/{create,launch}.sh and cleanup.sh make, plus Start/Stop/Reboot for
-# hand-testing. Start/Stop/Reboot only reach instances carrying INSTANCE_TAG; that scoping holds
+# hand-testing and the EC2 Serial Console key push (workspace tools/cloudtest/ec2-run.sh; the
+# account must have serial console access enabled, a root action). Start/Stop/Reboot and the
+# serial console only reach instances carrying INSTANCE_TAG; that scoping holds
 # because CreateTags can tag an instance only as part of RunInstances (so the role cannot tag an
 # instance it did not launch), otherwise only images and snapshots (create.sh). Buckets are
 # comma-separated.
@@ -112,6 +114,9 @@ perms_doc=$(jq -nc --arg buckets "$BUCKETS" --arg acct "$ACCOUNT" \
      Condition: {StringEquals: {"ec2:CreateAction": "RunInstances"}}},
     {Sid: "PowerTaggedInstances", Effect: "Allow", Resource: $inst,
      Action: ["ec2:StartInstances", "ec2:StopInstances", "ec2:RebootInstances"],
+     Condition: {StringEquals: {("aws:ResourceTag/" + $tagk): $tagv}}},
+    {Sid: "SerialConsoleTaggedInstances", Effect: "Allow", Resource: $inst,
+     Action: "ec2-instance-connect:SendSerialConsoleSSHPublicKey",
      Condition: {StringEquals: {("aws:ResourceTag/" + $tagk): $tagv}}},
     {Sid: "Bucket", Effect: "Allow", Action: "s3:ListBucket",
      Resource: [$b[] | "arn:aws:s3:::" + .]},

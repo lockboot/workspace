@@ -64,6 +64,11 @@ class InputRef(TypedDict):
     input: str                      # a declared input's 32 bytes
 
 
+# A field of the attestation given to --check, by dotted path ("boot_nvme.serial"): replay input
+# the quote does not cover, encoded "as" utf8 (default) or utf16le. An int is written in decimal.
+Attested = TypedDict("Attested", {"attested": str, "as": NotRequired[str], "nul": NotRequired[bool]})
+
+
 class Concat(TypedDict):
     concat: list[Derivation]
 
@@ -113,8 +118,8 @@ class Cpio(TypedDict):
     cpio_newc: list[CpioEntry]      # newc entries (no trailer: spell it out, writers differ)
 
 
-Derivation = Union[Utf8, Utf16le, Hex, Guid, ArtifactRef, InputRef, Concat, Pad, PeSection, Gpt,
-                   UefiVariable, Esl, Cpio]
+Derivation = Union[Utf8, Utf16le, Hex, Guid, ArtifactRef, InputRef, Attested, Concat, Pad, PeSection,
+                   Gpt, UefiVariable, Esl, Cpio]
 DigestMode = Literal["hash", "authenticode", "raw"]
 
 
@@ -167,12 +172,14 @@ class PcrsDoc(TypedDict):
 
 class AttestationDoc(PcrsDoc):
     gpt: NotRequired[dict[str, str]]  # bank -> hex: the boot disk's H(UEFI_GPT_DATA)
+    boot_nvme: NotRequired[dict[str, str | int]]  # the boot disk's NVMe model, serial, nsid
 
 
 Hasher = Callable[..., "hashlib._Hash"]
 InputKey = tuple[str, str]          # (file label, input name)
 Quote = dict[tuple[str, int], str]  # (bank, pcr) -> hex
 Supplied = dict[str, dict[str, bytes]]  # attestation field ("gpt") -> bank -> digest
+AttestedFields = dict[str, object]  # the attestation's fields, for "attested" derivations
 
 
 class Missing(Exception):
@@ -353,10 +360,13 @@ def apply_routes(files: list[ReplayFile]) -> list[str]:
 
 
 class Ctx:
-    """What a derivation may draw on: the supplied artifacts (by sha256) and bound inputs."""
+    """What a derivation may draw on: the supplied artifacts (by sha256), bound inputs, and the
+    fields of the attestation being checked."""
 
-    def __init__(self, artifacts: dict[str, bytes], inputs: dict[InputKey, bytes], file: ReplayFile):
-        self.artifacts, self.inputs, self.file = artifacts, inputs, file
+    def __init__(self, artifacts: dict[str, bytes], inputs: dict[InputKey, bytes], file: ReplayFile,
+                 attested: AttestedFields):
+        self.artifacts, self.inputs, self.file, self.attested_fields = artifacts, inputs, file, attested
+        self.used: list[str] = []       # attestation fields the current event's derivation read
 
     def artifact(self, name: str) -> bytes:
         decl = self.file.artifacts.get(name)
@@ -375,8 +385,19 @@ class Ctx:
             raise Missing(f"input {name}")
         return v
 
+    def attested(self, path: str) -> str:
+        v: object = self.attested_fields
+        for k in path.split("."):
+            if not isinstance(v, dict) or k not in v:
+                raise Missing(f"attestation field {path}")
+            v = cast(dict[str, object], v)[k]
+        if isinstance(v, bool) or not isinstance(v, (str, int)):
+            raise Bad(f"attestation field {path} is not a string or an integer: {v!r}")
+        self.used.append(path)
+        return str(v)
 
-MODIFIERS = {"nul", "of"}
+
+MODIFIERS = {"nul", "of", "as"}
 
 
 def derive(x: Derivation, c: Ctx) -> bytes:
@@ -397,6 +418,13 @@ def derive(x: Derivation, c: Ctx) -> bytes:
         return c.artifact(cast(ArtifactRef, x)["artifact"])
     if "input" in x:
         return c.input(cast(InputRef, x)["input"])
+    if "attested" in x:
+        a = cast(Attested, x)
+        enc = a.get("as", "utf8")
+        if enc not in ("utf8", "utf16le"):
+            raise Bad(f"attested {a['attested']}: unknown encoding {enc!r}")
+        text = c.attested(a["attested"]) + ("\0" if a.get("nul") else "")
+        return text.encode("utf-16-le" if enc == "utf16le" else "utf-8")
     if "concat" in x:
         return b"".join(derive(e, c) for e in cast(Concat, x)["concat"])
     if "pad" in x:
@@ -505,7 +533,8 @@ def extend(bank: str, v: bytes, d: bytes) -> bytes:
 
 
 def replay(files: list[ReplayFile], banks: list[str], artifacts: dict[str, bytes],
-           inputs: dict[InputKey, bytes], supplied: Supplied, verbose: bool) -> Result:
+           inputs: dict[InputKey, bytes], supplied: Supplied, attested: AttestedFields,
+           verbose: bool) -> Result:
     val = {b: {p: reset_value(p, digest_size(b)) for p in range(NPCR)} for b in banks}
     lost: dict[str, dict[int, str]] = {b: {} for b in banks}       # pcr -> why its value is unknown
     cov: dict[int, str | None] = {p: "no file models it from reset" for p in range(NPCR)}  # None: modelled
@@ -523,7 +552,7 @@ def replay(files: list[ReplayFile], banks: list[str], artifacts: dict[str, bytes
                 cov[p] = f"unpredictable after {f.label}: {f.unpredictable[p]}"
             elif cov[p] is None and p not in f.extends and p not in f.unextended:
                 cov[p] = f"{f.label} does not account for it"
-        c = Ctx(artifacts, inputs, f)
+        c = Ctx(artifacts, inputs, f, attested)
         for n, ev in enumerate(f.events):
             p = ev["pcr"]
             what = f"{f.label} #{n} PCR{p} {ev.get('type', '')} {ev.get('about', '')}".rstrip()
@@ -544,6 +573,7 @@ def replay(files: list[ReplayFile], banks: list[str], artifacts: dict[str, bytes
             touched.add(p)
             data: bytes | None = None
             why: str | None = None
+            c.used = []
             if "derive" in ev:
                 try:
                     data = derive(ev["derive"], c)
@@ -578,6 +608,8 @@ def replay(files: list[ReplayFile], banks: list[str], artifacts: dict[str, bytes
                     why = f"{b} {ev['from_attestation']} from the attestation{same}"
                 if p not in lost[b]:
                     val[b][p] = extend(b, val[b][p], d)
+            if c.used and data is not None:   # derived from replay input the quote does not cover
+                st, why = "supplied", f"{', '.join(c.used)} from the attestation"
             if st == "verified":
                 trust.verified += 1
             elif st == "derived":
@@ -600,10 +632,11 @@ def replay(files: list[ReplayFile], banks: list[str], artifacts: dict[str, bytes
 
 
 # --- quotes -----------------------------------------------------------------------------------------
-def read_quote(path: str) -> tuple[Quote, Supplied]:
+def read_quote(path: str) -> tuple[Quote, Supplied, AttestedFields]:
     """A vaportpm attestation / any JSON with a top-level "pcrs" {bank: {n: hex}} (and a vaportpm
-    attestation's "gpt" {bank: hex}, the digests events marked "from_attestation" take), or a
-    serial log with "PCR <bank> <nn> <hex>" lines."""
+    attestation's "gpt" {bank: hex}, the digests events marked "from_attestation" take, and its
+    other fields, which "attested" derivations read), or a serial log with "PCR <bank> <nn> <hex>"
+    lines."""
     with open(path, "rb") as f:
         raw = f.read()
     quote: Quote
@@ -628,7 +661,7 @@ def read_quote(path: str) -> tuple[Quote, Supplied]:
             if not re.fullmatch(f"[0-9a-f]{{{2 * digest_size(b)}}}", v.lower()):
                 raise Bad(f"quote {path}: gpt {b} is not {digest_size(b)} bytes of hex: {v!r}")
         supplied["gpt"] = {b: bytes.fromhex(v) for b, v in gpt.items()}
-    return quote, supplied
+    return quote, supplied, cast(AttestedFields, doc) if doc is not None else {}
 
 
 def parse_inputs(ap: argparse.ArgumentParser, specs: list[str]) -> dict[str, bytes]:
@@ -695,8 +728,9 @@ def main() -> None:
         inputs, notes = bind_inputs(files, given)
         for note in notes:
             print(f"bound: {note}", file=sys.stderr)
-        seen, supplied = read_quote(a.check) if a.check else (None, {})
-        result = replay(files, banks, load_artifacts(a.artifacts), inputs, supplied, a.verbose)
+        seen, supplied, attested = read_quote(a.check) if a.check else (None, {}, {})
+        result = replay(files, banks, load_artifacts(a.artifacts), inputs, supplied, attested,
+                        a.verbose)
     except Bad as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
