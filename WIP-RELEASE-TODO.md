@@ -71,9 +71,15 @@ Which of these block the release is undecided.
       node, `platforms/ec2/`, `tools/cloudtest/ec2-*`, attestation points). stage2 stays on
       v0.4.1, which has everything it uses (decided 2026-12-15). Full-chain gate on c6i.large:
       GATE PASS (2026-12-15, cloudtest `c8b418b52732`; console over the EC2 Serial Console).
-      Local `make selftest` on the v0.4.2 pin: ALL PASS, both arches (UKI x86_64
-      `caf12c8b596aac74`, aarch64 `e14be29f3abaa6e0`). Next: review and merge stage1#23 and
-      workspace#7.
+- [ ] **This checkpoint** (merge together after review): lockboot/stage0#15, lockboot/stage1#23,
+      lockboot/workspace#7. stage1#23 also moves the UKI to kernel 7.3.8-200.fc44 (7.2 is end of
+      life) and Fedora's static-musl busybox (Alpine prunes old builds), and fetches its RPMs
+      unsigned with vendored signature headers (koji prunes signed copies). stage0#15 fixes two
+      races in the local boot tests: the harness booted the guest before its HTTP server listened,
+      and DHCP completing mid-read failed `dhcp_up` (rust-osdev/uefi-rs#2169). Local `make
+      selftest`, both arches: ALL PASS (2026-12-16; UKI x86_64 `f45a2d5ad1dc858f`, aarch64
+      `196603c93f01930f`). The EC2 gate ran the earlier UKI (kernel 7.2.11, Alpine busybox);
+      not re-run (decided 2026-12-16: local selftest plus CI parity).
 - [ ] **ENA ExitBootServices quiesce.** `ena.efi` never resets the device at ExitBootServices, so
       RX DMA stays posted into boot-services memory the OS reuses until Linux's driver resets it
       at probe. gvnic does the full teardown from an EBS event; port the same to ena.

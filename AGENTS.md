@@ -79,6 +79,8 @@ Out of scope -- do not fold into the chain or org overviews: **os402** (dormant 
 - **One PR per repo per changeset.** Follow-up work for the same changeset is a new commit on the
   open PR's branch, never a sibling PR. A cross-repo changeset is one branch per repo, tested
   together (both arches) before any of it merges -- main only receives sets that work as a whole.
+  The open set of PRs is the next stable checkpoint: work found along the way (a fix, a bump, a
+  tooling change) joins it rather than starting a new set, and the whole set merges together.
 - **Merge with a merge commit** (`gh pr merge <n> --merge --delete-branch`), not squash (squash is
   disabled and merge commits allowed on every governed repo, by `tools/rulesets.sh`).
 - **After a merge, `git checkout main && git pull --ff-only` before new work** -- never keep committing
@@ -100,11 +102,13 @@ silently adding a fix. When answering a question, answer only that.
 
 ## Ops
 
-Bump stage1's UKI kernel + systemd-boot stub with `make update-fedora-deps FCOS=<ver> [SYSTEMD=<nvr>]`
-(regenerates the generated `tools/build-uki/fedora-deps.mk` -- do not hand-edit). koji's `packages/`
-path serves **unsigned** RPMs; the tooling uses `data/signed/` and GPG-verifies against the per-release
-key in `tools/build-uki/keys/` (the trust anchor -- commit and fingerprint-verify a new `fNN` key
-before bumping the Fedora major).
+Bump stage1's UKI kernel, systemd-boot stub and busybox with `make update-fedora-deps FCOS=<ver>`
+(or `KERNEL=<nvr>`) `[SYSTEMD=<nvr>] [BUSYBOX=<nvr>]` (regenerates the generated
+`tools/build-uki/fedora-deps.mk` and the vendored signature headers in `tools/build-uki/sigs/` -- do
+not hand-edit). koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
+builds, so builds fetch the unsigned RPM and rebuild the signed one with the vendored header, then
+check the SHA256 pin and GPG-verify against the per-release key in `tools/build-uki/keys/` (the trust
+anchor -- commit and fingerprint-verify a new `fNN` key before bumping the Fedora major).
 
 ## Cloud test runs
 
