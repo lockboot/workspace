@@ -50,13 +50,13 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
 
 ## stage0
 
-- **Assets:** `stage0-x86_64.zip`, `stage0-aarch64.zip`, `qemu-test.sh`, and the platform files
+- **Assets:** `stage0-x86_64.zip`, `stage0-aarch64.zip`, and the platform files
   `platforms/*/*.replay.json` (one per cloud machine type, PCR0-2; they head every replay chain,
   workspace `tools/pcr-replay/README.md`). A zip holds, flat: `boot.disk`, the db-signed
   `BOOT*.EFI`, `efi-vars.{ovmf,aws}`, `dbx.esl`, `dbx.auth.bin`, the `PK` / `KEK` / `db`
   certificates and owner GUIDs, `pcrs.json`, `stage0.replay.json` and `os-release`. One
   build-provenance attestation covers the zips, every file inside them (subjects named
-  `<arch>/<file>`), `qemu-test.sh` and the platform files, so an extracted file verifies on its
+  `<arch>/<file>`) and the platform files, so an extracted file verifies on its
   own.
 - **Platform files** are pinned firmware measurements, generated from the probe captures kept
   next to them (`platforms/<cloud>/`). A new machine type or a firmware change is a new or
