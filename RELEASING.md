@@ -50,11 +50,17 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
 
 ## stage0
 
-- **Assets:** `stage0-x86_64.zip`, `stage0-aarch64.zip` and `qemu-test.sh`. A zip holds, flat:
-  `boot.disk`, the db-signed `BOOT*.EFI`, `efi-vars.{ovmf,aws}`, `dbx.esl`, `dbx.auth.bin`, the
-  `PK` / `KEK` / `db` certificates and owner GUIDs, `pcrs.json`, `stage0.replay.json` and
-  `os-release`. One build-provenance attestation covers the zips, every file inside them
-  (subjects named `<arch>/<file>`) and `qemu-test.sh`, so an extracted file verifies on its own.
+- **Assets:** `stage0-x86_64.zip`, `stage0-aarch64.zip`, and the platform files
+  `platforms/*/*.replay.json` (one per cloud machine type, PCR0-2; they head every replay chain,
+  workspace `tools/pcr-replay/README.md`). A zip holds, flat: `boot.disk`, the db-signed
+  `BOOT*.EFI`, `efi-vars.{ovmf,aws}`, `dbx.esl`, `dbx.auth.bin`, the `PK` / `KEK` / `db`
+  certificates and owner GUIDs, `pcrs.json`, `stage0.replay.json` and `os-release`. One
+  build-provenance attestation covers the zips, every file inside them (subjects named
+  `<arch>/<file>`) and the platform files, so an extracted file verifies on its
+  own.
+- **Platform files** are pinned firmware measurements, generated from the probe captures kept
+  next to them (`platforms/<cloud>/`). A new machine type or a firmware change is a new or
+  regenerated file in a stage0 release.
 - **Secure Boot keys:** the build job mints PK / KEK / db and uploads only the certificates, so
   every release has its own keys and the signed files differ between any two builds.
 - **Version:** `crates/stage0`'s crate version is printed at boot (`stage0: version: ...`) and so
@@ -68,21 +74,31 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
   deploy shell (`make deploy-shell-gcp`): `stage0/tools/publish/gcp/create.sh <arch> vX.Y.Z`. It
   downloads the zip, runs the two checks above on it, and creates the image
   `lockboot-<arch>-<VERSION_ID>-<BUILD_ID>` from the zip's `os-release`. EC2 is the same with
-  `ec2/create.sh`. One region; image IDs are not published; no deprecation step.
+  `ec2/create.sh`. Images are public (the scripts' default). Add each image's ID (AMI ID / GCP
+  image name) and region to the release notes, which stay editable on an immutable release.
+  One region; no deprecation step.
 
 ## stage1
 
 - **Assets:** `uki-x86_64.zip` and `uki-aarch64.zip`. A zip holds, flat: `linux.efi`,
   `linux.efi.sha256`, `stage1.replay.json`, `stage1-exec.replay.json`, `os-release`, `busybox`,
-  `stage1` and `stage2` (the example stage2). One build-provenance attestation covers the zips and every file inside them
-  (subjects named `<arch>/<file>`).
+  `stage1`, `stage2` (the example stage2) and `lockboot-deploy`. The deploy tool also ships
+  standalone, `lockboot-deploy-{x86_64,aarch64}-linux-musl` (static; the arch is the host it
+  runs on, not the target it deploys), and so does the UKI, `linux-{x86_64,aarch64}.efi`, so a
+  `_stage1` entry can point stage0 straight at the release asset
+  (`https://github.com/lockboot/stage1/releases/download/vX.Y.Z/linux-<arch>.efi`). One
+  build-provenance attestation covers the zips, every file inside them (subjects named
+  `<arch>/<file>`) and the standalone files.
+- **`lockboot-deploy`** writes the `_stage1` / `_stage2` user-data that stage0 and stage1 admit
+  (stage1 `README.md`, "deploy"). Take it from the same release as the UKI it pins.
 - **`linux.efi`** is the UKI stage0 admits by sha256 and the firmware measures. It is unsigned.
 - **Image:** `ghcr.io/lockboot/stage1:<tag>` (multi-arch, busybox + `stage1`), attested by
   `release-docker`. Its digest is not written to the release notes.
 - **Version:** the `os-release` embedded in the UKI carries `yy.mm`, taken from the committer
   date (UTC) of the commit being built, so the tag's commit fixes it.
-- **Local equivalents:** `make x86_64 stage2-x86_64`, `make aarch64 stage2-aarch64`
-  (`tools/build-uki/<arch>/`, and `build/<arch>/stage2`); compare sha256 directly.
+- **Local equivalents:** `make x86_64 stage2-x86_64 deploy-x86_64`,
+  `make aarch64 stage2-aarch64 deploy-aarch64` (`tools/build-uki/<arch>/`, and
+  `build/<arch>/{stage2,lockboot-deploy}`); compare sha256 directly.
 - The kernel and systemd-boot stub are pinned in `tools/build-uki/fedora-deps.mk` (`AGENTS.md`,
   Ops).
 
@@ -96,6 +112,15 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
 - **Local equivalents:** `make pack-x86_64`, `make pack-aarch64`.
   `target/<arch>-unknown-linux-musl/release/bootstrap` is `stage2-loader-<arch>`, and
   `tools/stage2.replay.json` is the replay file.
+
+## common
+
+- **Crates, not binaries:** `lockboot-http` (HTTP/1.1 + TLS 1.3, `no_std`), shared by stage0 and
+  stage1. A release is a `v*` tag with no assets: consumers build the crates from source.
+- **Consumers** pin a git dependency by commit with a version guard, like vaportpm:
+  `lockboot-http = { git = "https://github.com/lockboot/common", rev = "<tag's commit>", version = "=X.Y.Z" }`.
+  stage0: `crates/stage0/Cargo.toml`; stage1: the root `Cargo.toml`. Bump `rev` and `version`,
+  then `make update-lock` in each.
 
 ## vaportpm
 

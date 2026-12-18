@@ -21,8 +21,9 @@ opaque, unversioned, and does not travel with a checkout):
 
 Measured secure-boot chain: **stage0** (UEFI netboot root of trust) -> **stage1** (netboot UKI, PID-1
 loader) -> **stage2** (the payload; the reference stage2 is a payload-agnostic loader -- see its own
-`README.md`). Plus **vaportpm** / **vaportpm-zk** (from-scratch TPM 2.0), **workspace** (this repo),
-and **.github** (org profile, cloned here as `dotgithub`).
+`README.md`). Plus **vaportpm** / **vaportpm-zk** (from-scratch TPM 2.0), **common** (shared `no_std`
+crates the stages pin by rev, e.g. the HTTP/TLS client), **workspace** (this repo), and **.github**
+(org profile, cloned here as `dotgithub`).
 
 Out of scope -- do not fold into the chain or org overviews: **os402** (dormant prior project) and
 **wavebend.org** (the commercial arm, under `HarryR/`, not the `lockboot` org).
@@ -58,12 +59,12 @@ Out of scope -- do not fold into the chain or org overviews: **os402** (dormant 
 - One canonical branch ruleset, **`lockboot-main`**, is applied to every repo by **`tools/rulesets.sh`**
   (`make sync-rulesets` / `make check-rulesets`): PR required (0 approvals), no force-push, no branch
   deletion, **no linear history** (merge commits allowed), admin bypass; required checks =
-  `ci build-x86_64 build-aarch64` (stage0/1/2, vaportpm), `build` (DudeFS), none (.github /
+  `ci build-x86_64 build-aarch64` (stage0/1/2, vaportpm), `ci` (common), `build` (DudeFS), none (.github /
   workspace). The same script sets each repo's merge settings: merge commits on, squash off, rebase
   on, head branch deleted on merge. `sync` also deletes any legacy differently-named ruleset.
   `make check-rulesets` catches drift and is the source of truth for branch protection and merge
   settings -- change the policy in the script, not the GitHub UI.
-- Release repos (stage0, stage1, stage2, vaportpm; release tags are plain `v*` everywhere) also get,
+- Release repos (stage0, stage1, stage2, vaportpm, common; release tags are plain `v*` everywhere) also get,
   from the same script: a **`lockboot-release-tags`** tag ruleset (only admins create release tags;
   none can be moved or deleted) and **immutable releases** (published assets + tag are locked; a bad
   release is deprecated via notes/flags or deleted -- its tag name is never reusable -- not edited).
@@ -103,9 +104,11 @@ silently adding a fix. When answering a question, answer only that.
 ## Ops
 
 Bump stage1's UKI kernel, systemd-boot stub and busybox with `make update-fedora-deps FCOS=<ver>`
-(or `KERNEL=<nvr>`) `[SYSTEMD=<nvr>] [BUSYBOX=<nvr>]` (regenerates the generated
-`tools/build-uki/fedora-deps.mk` and the vendored signature headers in `tools/build-uki/sigs/` -- do
-not hand-edit). koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
+(or `KERNEL=<version-release>`) `[SYSTEMD=<version-release>] [BUSYBOX=<version-release>]`
+(regenerates the generated `tools/build-uki/fedora-deps.mk` and the vendored signature headers in
+`tools/build-uki/sigs/` -- do not hand-edit). The values have no package name: `KERNEL=7.3.9-200.fc44`
+(`kernel-7.3.9-200.fc44` 404s). `SYSTEMD` and `BUSYBOX` default to Bodhi's latest stable, so a
+kernel-only bump passes both at their current `fedora-deps.mk` values. koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
 builds, so builds fetch the unsigned RPM and rebuild the signed one with the vendored header, then
 check the SHA256 pin and GPG-verify against the per-release key in `tools/build-uki/keys/` (the trust
 anchor -- commit and fingerprint-verify a new `fNN` key before bumping the Fedora major).

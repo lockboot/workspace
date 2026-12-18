@@ -8,7 +8,8 @@
 # instance terminates itself at power-off; ec2-delete.sh makes sure, as its own step.
 #
 # usage: tools/cloudtest/ec2-run.sh <name> [instance-type]     (default c6i.large)
-# CAP=<minutes> (default 3, 5 at most).
+# CAP=<minutes> (default 3, 5 at most). ROOT_SIZE=<GiB> sizes the root volume (launch.sh
+# --root-size; default the AMI's 1 GiB).
 set -euo pipefail
 [ $# -ge 1 ] || { sed -n '2,/^set -euo/p' "$0" | grep '^#' >&2; exit 2; }
 N=$1 IT=${2:-c6i.large}
@@ -22,7 +23,7 @@ U=$C/chain/user-data.json
 
 rm -f "$C/$N.console.log" "$C/$N.console.log.ssh-err"
 echo "launch $N ($IT, $AMI), cap ${CAP}m, at $(date +%T)"
-ID=$(make -s deploy-exec CMD="stage0/tools/publish/ec2/launch.sh --spot --region $REGION --instance-type $IT --name $N --manifest $C/teardown.txt $AMI $U 2>$C/$N.launch.log" | tr -dc 'a-z0-9-')
+ID=$(make -s deploy-exec CMD="stage0/tools/publish/ec2/launch.sh --spot --region $REGION --instance-type $IT --name $N ${ROOT_SIZE:+--root-size $ROOT_SIZE} --manifest $C/teardown.txt $AMI $U 2>$C/$N.launch.log" | tr -dc 'a-z0-9-')
 case "$ID" in i-*) ;; *) echo "error: no instance id (see $C/$N.launch.log)" >&2; exit 1 ;; esac
 echo "$ID" > "$C/$N.id"
 echo "instance $ID"

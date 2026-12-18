@@ -30,7 +30,8 @@ REPOS := \
 	vaportpm=$(GITHUB_BASEURL)/vaportpm.git \
 	stage2=$(GITHUB_BASEURL)/stage2.git \
 	vaportpm-zk=$(GITHUB_BASEURL)/vaportpm-zk.git \
-	DudeFS=$(GITHUB_BASEURL)/DudeFS.git
+	DudeFS=$(GITHUB_BASEURL)/DudeFS.git \
+	common=$(GITHUB_BASEURL)/common.git
 
 # The canonical build Dockerfiles live in stage0 (the reference project; the copy
 # in stage1 is kept byte-identical). Build the shared "lockboot family" images
@@ -94,7 +95,7 @@ image: ## Build the shared lockboot:build + lockboot:harness images from stage0 
 # workspace parent) so the harness cannot be a cross-repo include. `sync-harness` re-propagates it;
 # `check-harness` fails on drift, replacing the old manual "keep identical" discipline. vaportpm-zk is
 # excluded (risc0/rzup toolchain, not lockboot:build); os402 is not yet normalized.
-HARNESS_REPOS := stage1 vaportpm
+HARNESS_REPOS := stage1 vaportpm common
 HARNESS_FILES := build.mk Dockerfile.build
 # stage2 vendors Dockerfile.build only (its Makefile has its own DOCKER_RUN, no build.mk).
 HARNESS_DOCKERFILE_REPOS := stage2
@@ -102,7 +103,7 @@ HARNESS_PATHS := $(foreach r,$(HARNESS_REPOS),$(addprefix $(r)/,$(HARNESS_FILES)
                  $(addsuffix /Dockerfile.build,$(HARNESS_DOCKERFILE_REPOS))
 
 .PHONY: sync-harness
-sync-harness: ## Copy the canonical build.mk + Dockerfile.build from stage0 into stage1 + vaportpm (+ Dockerfile.build into stage2)
+sync-harness: ## Copy the canonical build.mk + Dockerfile.build from stage0 into stage1 + vaportpm + common (+ Dockerfile.build into stage2)
 	@for p in $(HARNESS_PATHS); do \
 		cp -v $(CANON)/$${p#*/} "$$p"; \
 	done

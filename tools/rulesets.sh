@@ -34,14 +34,14 @@ set -euo pipefail
 ORG=lockboot
 RULESET_NAME=lockboot-main
 TAG_RULESET_NAME=lockboot-release-tags
-REPOS=(stage0 stage1 stage2 vaportpm .github workspace DudeFS)
+REPOS=(stage0 stage1 stage2 vaportpm common .github workspace DudeFS)
 
 # GitHub repo name -> release-tag ref pattern (empty = the repo cuts no releases: no tag
 # ruleset, no immutable-releases setting). Every release repo uses plain `v*` (one product per
 # repo); must match the tags each release workflow triggers on.
 release_tag_pattern() {
   case "$1" in
-    stage0|stage1|stage2|vaportpm) echo "refs/tags/v*" ;;
+    stage0|stage1|stage2|vaportpm|common) echo "refs/tags/v*" ;;
     .github|workspace|DudeFS)      echo "" ;;
     *) return 1 ;;
   esac
@@ -51,6 +51,7 @@ release_tag_pattern() {
 required_checks() {
   case "$1" in
     stage0|stage1|stage2|vaportpm) echo "ci build-x86_64 build-aarch64" ;;
+    common)                        echo "ci" ;;      # libraries only: no arch build jobs
     DudeFS)                        echo "build" ;;   # its CI's single job
     .github|workspace)             echo "" ;;   # no CI workflows -> structural protection only
     *) return 1 ;;

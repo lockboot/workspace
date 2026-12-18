@@ -7,4 +7,4 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 ./gcp-run.sh lb-snp n2d-standard-2 --confidential-compute-type=SEV_SNP '--min-cpu-platform=AMD\ Milan'; rc=$?
 ./gcp-delete.sh lb-snp
 [ $rc -eq 0 ] || exit $rc
-exec ./check-run.py lb-snp ../pcr-replay/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
+exec ./check-run.py lb-snp ../../stage0/platforms/gcp/gcp-n2d-standard-2-sev-snp.replay.json
