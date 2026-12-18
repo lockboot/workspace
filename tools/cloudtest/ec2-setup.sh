@@ -21,6 +21,7 @@ ARCH=x86_64
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 REGION=${DEPLOY_AWS_REGION:-ap-southeast-1}
 BUCKET=${CLOUDTEST_S3_BUCKET:-lockboot-$REGION}
+SCHEME=${CLOUDTEST_SCHEME:-http}    # http or https: how stage0 and stage1 fetch the UKI and stage2
 DEPLOY=stage1/target/x86_64-unknown-linux-musl/debug/lockboot-deploy
 UKI=stage1/tools/build-uki/$ARCH/linux.efi
 S2=stage2/build/$ARCH/pack/stage2
@@ -43,7 +44,7 @@ echo "$R" > cloudtest/CURRENT
 cp "${S0_FILES[@]/#/$S0/}" "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
    "stage1/tools/build-uki/$ARCH/stage1-exec.replay.json" stage2/tools/stage2.replay.json "$C/replay/"
 {
-    echo "run $R, $(date -u +%Y-%m-%dT%H:%M:%SZ), $ARCH, ec2 $REGION"
+    echo "run $R, $(date -u +%Y-%m-%dT%H:%M:%SZ), $ARCH, $SCHEME, ec2 $REGION"
     for r in stage0 stage1 stage2 vaportpm; do
         echo "$r $(git -C $r rev-parse --abbrev-ref HEAD) $(git -C $r rev-parse --short HEAD)$(git -C $r diff --quiet HEAD || echo ' +uncommitted')"
     done
@@ -51,7 +52,7 @@ cp "${S0_FILES[@]/#/$S0/}" "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
     sha256sum "$UKI" "$S2"
 } > "$C/README.txt"
 
-BASE=http://$BUCKET.s3.$REGION.amazonaws.com/test/$R/chain
+BASE=$SCHEME://$BUCKET.s3.$REGION.amazonaws.com/test/$R/chain
 "$DEPLOY" create --arch "$ARCH" --uki "$UKI" --stage2 "$S2" --base-url "$BASE" --out "$C/chain"
 "$DEPLOY" validate "$C/chain/user-data.json"
 

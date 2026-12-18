@@ -73,11 +73,13 @@ Which of these block the release is undecided.
       fetched a GitHub release asset over HTTPS (redirect, real CAs, pin); the full chain booted
       from S3 HTTPS URLs with an IP-literal first mirror rejected by both stages
       (`NotValidForName`) (2026-12-18, cloudtest `ebd408b8c8f0`). Gate (decided 2026-12-16, interim pre-release): CI green plus CI parity,
-      then the release checks after tagging. EC2 gate before the HTTPS change: GATE PASS (2026-12-18,
-      cloudtest `30e85387c5b3`, c6i.large, `--root-size 4`): attestation, nonce, quoted and final
-      PCR replay on both payload boots, `/data` persistence; stage0 logs the ENA teardown armed
-      and Linux's `ena` probes normally after it. GCP not re-run (last 2026-11-18
-      `be236c1f6330`): stage0's GCP path (gvnic) is unchanged.
+      then the release checks after tagging. EC2 gate on these trees, HTTPS on both hops: GATE PASS
+      (2026-12-18, cloudtest `c3041f8038c0`, c6i.large, `--root-size 4`, `CLOUDTEST_SCHEME=https`):
+      stage0 fetched the UKI (CI's `9b6fe68f`) and stage1 fetched stage2 from S3 over TLS 1.3;
+      attestation, nonce, quoted and final PCR replay on both payload boots, `/data`
+      persistence; stage0 logs the ENA teardown armed and Linux's `ena` probes normally after it.
+      GCP not re-run (last 2026-11-18 `be236c1f6330`); since then both stages' fetch code changed
+      (lockboot-http) on every platform, so a GCP run would be the first over gvnic with it.
 - [ ] ENA logging / `[S.mmm]` timestamps.
 - [ ] `ec2/launch.sh` has no argument passthrough. (Root-volume size: `--root-size`, in the
       0.3.0 checkpoint; on EC2 2026-12-18, `--root-size 4` gave `/data` 3896 MiB.)

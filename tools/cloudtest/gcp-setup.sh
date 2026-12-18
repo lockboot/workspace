@@ -16,7 +16,8 @@ die() { echo "error: $*" >&2; exit 1; }
 
 ARCH=${1:-x86_64}
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-BUCKET=${CLOUDTEST_BUCKET:-lockboot-test}      # public-read over plain http (stage0 has no TLS)
+BUCKET=${CLOUDTEST_BUCKET:-lockboot-test}      # public-read (served over http and https)
+SCHEME=${CLOUDTEST_SCHEME:-http}    # http or https: how stage0 and stage1 fetch the UKI and stage2
 PROJECT=${DEPLOY_GCP_PROJECT:-lockboot}
 DEPLOY=stage1/target/x86_64-unknown-linux-musl/debug/lockboot-deploy
 UKI=stage1/tools/build-uki/$ARCH/linux.efi
@@ -40,7 +41,7 @@ echo "$R" > cloudtest/CURRENT
 cp "${S0_FILES[@]/#/$S0/}" "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
    "stage1/tools/build-uki/$ARCH/stage1-exec.replay.json" stage2/tools/stage2.replay.json "$C/replay/"
 {
-    echo "run $R, $(date -u +%Y-%m-%dT%H:%M:%SZ), $ARCH"
+    echo "run $R, $(date -u +%Y-%m-%dT%H:%M:%SZ), $ARCH, $SCHEME"
     for r in stage0 stage1 stage2; do
         echo "$r $(git -C $r rev-parse --abbrev-ref HEAD) $(git -C $r rev-parse --short HEAD)$(git -C $r diff --quiet HEAD || echo ' +uncommitted')"
     done
@@ -48,7 +49,7 @@ cp "${S0_FILES[@]/#/$S0/}" "stage1/tools/build-uki/$ARCH/stage1.replay.json" \
     sha256sum "$UKI" "$S2"
 } > "$C/README.txt"
 
-BASE=http://storage.googleapis.com/$BUCKET/test/$R/chain
+BASE=$SCHEME://storage.googleapis.com/$BUCKET/test/$R/chain
 "$DEPLOY" create --arch "$ARCH" --uki "$UKI" --stage2 "$S2" --base-url "$BASE" --out "$C/chain"
 "$DEPLOY" validate "$C/chain/user-data.json"
 
