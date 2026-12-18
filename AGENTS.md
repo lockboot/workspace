@@ -103,9 +103,11 @@ silently adding a fix. When answering a question, answer only that.
 ## Ops
 
 Bump stage1's UKI kernel, systemd-boot stub and busybox with `make update-fedora-deps FCOS=<ver>`
-(or `KERNEL=<nvr>`) `[SYSTEMD=<nvr>] [BUSYBOX=<nvr>]` (regenerates the generated
-`tools/build-uki/fedora-deps.mk` and the vendored signature headers in `tools/build-uki/sigs/` -- do
-not hand-edit). koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
+(or `KERNEL=<version-release>`) `[SYSTEMD=<version-release>] [BUSYBOX=<version-release>]`
+(regenerates the generated `tools/build-uki/fedora-deps.mk` and the vendored signature headers in
+`tools/build-uki/sigs/` -- do not hand-edit). The values have no package name: `KERNEL=7.3.9-200.fc44`
+(`kernel-7.3.9-200.fc44` 404s). `SYSTEMD` and `BUSYBOX` default to Bodhi's latest stable, so a
+kernel-only bump passes both at their current `fedora-deps.mk` values. koji keeps every build's **unsigned** RPMs but prunes the signed copies of superseded
 builds, so builds fetch the unsigned RPM and rebuild the signed one with the vendored header, then
 check the SHA256 pin and GPG-verify against the per-release key in `tools/build-uki/keys/` (the trust
 anchor -- commit and fingerprint-verify a new `fNN` key before bumping the Fedora major).

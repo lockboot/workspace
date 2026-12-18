@@ -63,18 +63,19 @@ Which of these block the release is undecided.
       lockboot/stage2#6 and the workspace's `platform-files` PR. stage0, stage1 and stage2 at
       0.3.0 (every crate; `make update-lock` re-locks the workspace's own entries).
       stage0 releases the platform files (`platforms/*/*.replay.json`, moved from the
-      workspace); stage1 releases `lockboot-deploy-{x86_64,aarch64}-linux-musl`. Gate (decided
-      2026-12-16, interim pre-release): CI green plus CI parity, then the release checks after
-      tagging. No selftest or cloud re-run: no boot, attestation or replay logic changed since the
-      last full runs (selftest 2026-12-16, EC2 gate 2026-12-15 `c8b418b52732`, GCP gate
-      2026-11-18 `be236c1f6330`); the version bump changes bytes (stage0 PCR4), which the
-      replay files follow from the artifacts.
-- [ ] **ENA ExitBootServices quiesce.** `ena.efi` never resets the device at ExitBootServices, so
-      RX DMA stays posted into boot-services memory the OS reuses until Linux's driver resets it
-      at probe. gvnic does the full teardown from an EBS event; port the same to ena.
+      workspace); stage1 releases `lockboot-deploy-{x86_64,aarch64}-linux-musl`. Also in it:
+      stage2's erofs-builder packs tar input with `mkfs.erofs --tar` (`make test-erofs-builder`,
+      in CI); stage1 on kernel 7.3.9-200.fc44; stage0's `ena` quiesces the device at
+      ExitBootServices (lockboot/stage0#18); `qemu-test.sh --disk-size`, `launch.sh
+      --root-size`. Gate (decided 2026-12-16, interim pre-release): CI green plus CI parity,
+      then the release checks after tagging. EC2 gate on these trees: GATE PASS (2026-12-18,
+      cloudtest `30e85387c5b3`, c6i.large, `--root-size 4`): attestation, nonce, quoted and final
+      PCR replay on both payload boots, `/data` persistence; stage0 logs the ENA teardown armed
+      and Linux's `ena` probes normally after it. GCP not re-run (last 2026-11-18
+      `be236c1f6330`): stage0's GCP path (gvnic) is unchanged.
 - [ ] ENA logging / `[S.mmm]` timestamps.
-- [ ] `ec2/launch.sh` has no root-volume size option and no argument passthrough (needed for any
-      grow test; the AMI's root volume is 1 GiB).
+- [ ] `ec2/launch.sh` has no argument passthrough. (Root-volume size: `--root-size`, in the
+      0.3.0 checkpoint; on EC2 2026-12-18, `--root-size 4` gave `/data` 3896 MiB.)
 
 ## Deferred
 
