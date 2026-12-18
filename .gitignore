@@ -10,6 +10,7 @@
 /wavebend.org/
 /DudeFS/
 /stage2/
+/common/
 /notes/
 
 # --- Shared Cargo home (CARGO_HOME=$WORKSPACE/.cargo) ------------------------

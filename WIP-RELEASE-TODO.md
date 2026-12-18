@@ -60,15 +60,20 @@ Which of these block the release is undecided.
 ## EC2 (account restored 2026-12-15)
 
 - [ ] **0.3.0 checkpoint** (merge together after review): lockboot/stage0#17, lockboot/stage1#26,
-      lockboot/stage2#6 and the workspace's `platform-files` PR. stage0, stage1 and stage2 at
+      lockboot/stage2#6, lockboot/common#1 and the workspace's `platform-files` PR. stage0, stage1 and stage2 at
       0.3.0 (every crate; `make update-lock` re-locks the workspace's own entries).
       stage0 releases the platform files (`platforms/*/*.replay.json`, moved from the
       workspace); stage1 releases `lockboot-deploy-{x86_64,aarch64}-linux-musl`. Also in it:
       stage2's erofs-builder packs tar input with `mkfs.erofs --tar` (`make test-erofs-builder`,
       in CI); stage1 on kernel 7.3.9-200.fc44; stage0's `ena` quiesces the device at
       ExitBootServices (lockboot/stage0#18); `qemu-test.sh --disk-size`, `launch.sh
-      --root-size`. Gate (decided 2026-12-16, interim pre-release): CI green plus CI parity,
-      then the release checks after tagging. EC2 gate on these trees: GATE PASS (2026-12-18,
+      --root-size`. HTTPS (lockboot/stage0#16): stage0 and stage1 share `lockboot-http` from
+      the new lockboot/common (HTTP/1.1, TLS 1.3 only, redirects), stage1 drops reqwest, both
+      hops admit `https://`, stage1 releases `linux-<arch>.efi` standalone. Local: stage0
+      fetched a GitHub release asset over HTTPS (redirect, real CAs, pin); the full chain booted
+      from S3 HTTPS URLs with an IP-literal first mirror rejected by both stages
+      (`NotValidForName`) (2026-12-18, cloudtest `ebd408b8c8f0`). Gate (decided 2026-12-16, interim pre-release): CI green plus CI parity,
+      then the release checks after tagging. EC2 gate before the HTTPS change: GATE PASS (2026-12-18,
       cloudtest `30e85387c5b3`, c6i.large, `--root-size 4`): attestation, nonce, quoted and final
       PCR replay on both payload boots, `/data` persistence; stage0 logs the ENA teardown armed
       and Linux's `ena` probes normally after it. GCP not re-run (last 2026-11-18

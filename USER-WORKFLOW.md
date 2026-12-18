@@ -36,8 +36,9 @@ from the archive; lockboot/stage2#6) and appends it to the release's loader.
 
 ### 3. Deploy
 
-Both clouds: upload `deploy/<arch>/{linux.efi,stage2}` to a host stage0 and stage1 can reach
-(the UKI over plain HTTP), and pass `deploy/user-data.json` as the instance's user-data.
+Both clouds: point `_stage1` at the stage1 release's `linux-<arch>.efi` (stage0 fetches it over
+HTTPS, following GitHub's redirect) or upload it to any http(s) host, host `stage2` the same way,
+and pass `deploy/user-data.json` as the instance's user-data.
 
 - **EC2:** the public AMI by ID from the stage0 release notes, any Nitro type (x86_64), a root
   volume sized for `/data`.
@@ -70,9 +71,10 @@ Ranked; the first ones block the story outright.
    (stage2 `PCR-BINDING.md`): a new workload (PCR14), any config change (PCR15), a volume resize
    (PCR5) or a provider firmware update (PCR0-2) re-initializes `/data`. By design (fail closed),
    but a user expecting a persistent disk across upgrades loses data.
-5. **Hosting.** The UKI must be on plain HTTP (lockboot/stage0#16); stage2 may be HTTPS. stage1
-   fetches on every boot, so the host must stay up and the URLs must not expire. The guest has no
-   cloud credentials, so in practice the payload is publicly downloadable.
+5. **Hosting.** Both hops take http(s) URLs, and the UKI can come straight from the stage1
+   release. The user's stage2 is fetched on every boot, so its host must stay up and the URLs must
+   not expire. The guest has no cloud credentials, so in practice the payload is publicly
+   downloadable.
 6. **Cloud friction.** EC2: the AMI is in one region (ap-southeast-1); its root volume is 1 GiB;
    the serial console needs account setup. GCP: no image browser, a long mandatory flag list,
    Confidential VMs only (Shielded VMs have no AK certificate, so the chain stops at stage1).

@@ -84,8 +84,11 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
   `linux.efi.sha256`, `stage1.replay.json`, `stage1-exec.replay.json`, `os-release`, `busybox`,
   `stage1`, `stage2` (the example stage2) and `lockboot-deploy`. The deploy tool also ships
   standalone, `lockboot-deploy-{x86_64,aarch64}-linux-musl` (static; the arch is the host it
-  runs on, not the target it deploys). One build-provenance attestation covers the zips, every
-  file inside them (subjects named `<arch>/<file>`) and the standalone binaries.
+  runs on, not the target it deploys), and so does the UKI, `linux-{x86_64,aarch64}.efi`, so a
+  `_stage1` entry can point stage0 straight at the release asset
+  (`https://github.com/lockboot/stage1/releases/download/vX.Y.Z/linux-<arch>.efi`). One
+  build-provenance attestation covers the zips, every file inside them (subjects named
+  `<arch>/<file>`) and the standalone files.
 - **`lockboot-deploy`** writes the `_stage1` / `_stage2` user-data that stage0 and stage1 admit
   (stage1 `README.md`, "deploy"). Take it from the same release as the UKI it pins.
 - **`linux.efi`** is the UKI stage0 admits by sha256 and the firmware measures. It is unsigned.
@@ -109,6 +112,15 @@ repo's section names, and sha256-compare (`REPRODUCIBLE-BUILDS.md`).
 - **Local equivalents:** `make pack-x86_64`, `make pack-aarch64`.
   `target/<arch>-unknown-linux-musl/release/bootstrap` is `stage2-loader-<arch>`, and
   `tools/stage2.replay.json` is the replay file.
+
+## common
+
+- **Crates, not binaries:** `lockboot-http` (HTTP/1.1 + TLS 1.3, `no_std`), shared by stage0 and
+  stage1. A release is a `v*` tag with no assets: consumers build the crates from source.
+- **Consumers** pin a git dependency by commit with a version guard, like vaportpm:
+  `lockboot-http = { git = "https://github.com/lockboot/common", rev = "<tag's commit>", version = "=X.Y.Z" }`.
+  stage0: `crates/stage0/Cargo.toml`; stage1: the root `Cargo.toml`. Bump `rev` and `version`,
+  then `make update-lock` in each.
 
 ## vaportpm
 
