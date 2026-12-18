@@ -53,7 +53,7 @@ document), so there is no confidential-VM requirement:
 
 | Script | Instance | Platform file (stage0 `platforms/ec2/`, in each stage0 release) |
 |---|---|---|
-| `test-ec2.sh` | c6i.large | `ec2-c6i-large.replay.json` |
+| `test-ec2.sh [type]` | c6i.large (default), or any x86_64 Nitro v4+ type without local NVMe | `ec2-x86_64-nitro456.replay.json` |
 
 ## What one VM shows
 
@@ -106,4 +106,6 @@ account access enabled (root, once: `aws ec2 enable-serial-console-access`) and 
 | `ec2-run.sh` | One spot instance: launch, capture the console (`ec2-serial.sh`), summarize boots. |
 | `ec2-serial.sh` | In the deploy container: stream the serial console until the instance is gone; terminate it at the cap. |
 | `ec2-delete.sh` | Make sure one instance is terminated; list any still running. |
+| `ec2-probe-setup.sh` | New EC2 probe run: stage0 AMI plus stage0's test payload, which dumps every PCR and the event log (the capture a platform file is generated from: stage0 `platforms/ec2/from-capture.py`). Launch with `ec2-run.sh probe-<type> <type>`. |
+| `ec2-screenshots.sh` | Next to `ec2-run.sh`: save the instance's console screenshot every 15 s (UEFI's graphical console, independent of the serial console). |
 | `check-run.py` | The checks above, from the captured console. Exit 0 only if all pass. |

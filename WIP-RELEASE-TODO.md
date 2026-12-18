@@ -80,6 +80,19 @@ Which of these block the release is undecided.
       persistence; stage0 logs the ENA teardown armed and Linux's `ena` probes normally after it.
       GCP not re-run (last 2026-11-18 `be236c1f6330`); since then both stages' fetch code changed
       (lockboot-http) on every platform, so a GCP run would be the first over gvnic with it.
+- [ ] **EC2 scope: x86_64 Nitro v4+ without local NVMe** (decided 2026-12-18; NitroTPM
+      attestation starts at v4). Probes 2026-12-18: `ena.efi` failed on Nitro v5/v6, which need
+      LLQ TX (iPXE c1badf7), the LLQ `mode` echoed, `driver_version` kept at the magic 2 (iPXE
+      f88761e), ring depth == fill (iPXE b2e8468, v6 drops packets otherwise), and BAR2 written
+      directly (above 4 GiB on i7ie / c8i, where firmware PciIo rejects the write); all in
+      lockboot/stage0#17. With them: c6i.large (v4), i7ie.large (v5), c8i.large (v6) all reach
+      DHCP, the HTTPS fetch and the payload. c8i measures PCR0-2 exactly as c6i, so one platform
+      file covers both: `platforms/ec2/ec2-x86_64-nitro456.replay.json` (was
+      `ec2-c6i-large`). Instance-store types are out: the firmware adds a boot option per local
+      NVMe disk with its serial, which the attestation does not carry (lockboot/vaportpm#16;
+      i7ie, and per AWS both x86_64 Nitro v5 families). AMD (c6a, c7a) unprobed; c8a is not
+      offered in ap-southeast-1. EC2's serial console attaches 7-11 s after launch: stage0
+      output from before that is never captured (the `console-probe` build holds 30 s).
 - [ ] ENA logging / `[S.mmm]` timestamps.
 - [ ] `ec2/launch.sh` has no argument passthrough. (Root-volume size: `--root-size`, in the
       0.3.0 checkpoint; on EC2 2026-12-18, `--root-size 4` gave `/data` 3896 MiB.)
@@ -89,7 +102,9 @@ Which of these block the release is undecided.
 - [ ] **Arm: GCP t2a and EC2 Graviton.** Neither firmware has a network stack above SNP (no MNP /
       IP4 / DHCP4 / TCP4); stage0 would have to embed one. On Graviton (c7g.medium, 2026-12-15)
       stage0's ENA driver also reads all-ones from the device registers and fails its reset. No
-      Arm PCRs until then. Also unrun: whether any GCP Arm series accepts
+      Arm PCRs until then. Reported for Graviton2/3 (user's notes, 2026-12-18): the UART is PCI
+      `1d0f:8250` at `00:01.0`, registers at BAR0; the ACPI SPCR base can point at the ENA's
+      BAR0 (its PCI fields are right); firmware leaves the UART's PCI memory-enable bit off. Also unrun: whether any GCP Arm series accepts
       `--confidential-compute-type=CCA`.
 - [ ] **`init_on_free=1` kills the TD on GCE TDX** (silent reset; dropped, `init_on_alloc=1`
       kept). Root cause unknown. A triple fault and a TD kill look the same from inside; a #DF

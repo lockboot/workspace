@@ -104,9 +104,11 @@ perms_doc=$(jq -nc --arg buckets "$BUCKETS" --arg acct "$ACCOUNT" \
   Statement: [
     {Sid: "Ec2Ebs", Effect: "Allow", Resource: "*",
      Action: ["ec2:DescribeImages", "ec2:DescribeSnapshots", "ec2:DescribeInstances",
-              "ec2:DescribeRegions", "ec2:RegisterImage", "ec2:DeregisterImage",
+              "ec2:DescribeRegions", "ec2:DescribeInstanceTypes",
+              "ec2:DescribeInstanceTypeOfferings", "ec2:RegisterImage", "ec2:DeregisterImage",
               "ec2:ModifyImageAttribute", "ec2:DeleteSnapshot", "ec2:ModifySnapshotAttribute",
               "ec2:RunInstances", "ec2:TerminateInstances", "ec2:GetConsoleOutput",
+              "ec2:GetConsoleScreenshot",
               "ebs:StartSnapshot", "ebs:PutSnapshotBlock", "ebs:CompleteSnapshot"]},
     {Sid: "TagImagesSnapshots", Effect: "Allow", Action: "ec2:CreateTags",
      Resource: ["arn:aws:ec2:*::image/*", "arn:aws:ec2:*::snapshot/*"]},  # EC2 ARNs carry no account here
